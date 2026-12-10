@@ -2,7 +2,7 @@ ARCH              = arm64
 TARGET            = aarch64-linux-gnu
 CC                = clang
 CFLAGS            = --target=$(TARGET)
-OBJCOPY           = llvm-objcopy
+OBJCOPY           = aarch64-linux-gnu-objcopy
 
 all: BootShim.elf BootShim.bin
 

@@ -1,0 +1,61 @@
+#
+# Project Mu platform package for the Xiaomi Redmi 9A family (blossom).
+#
+# Everything here is a property of this handset: the panel geometry, the
+# framebuffer the bootloader hands over, the DDR map and the boot devices.
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+
+[Defines]
+  DEC_SPECIFICATION              = 0x0001001a
+  PACKAGE_NAME                   = BlossomPkg
+  PACKAGE_GUID                   = 6f0c3a1e-2f4b-4d59-9c7a-1b2d3e4f5a60
+  PACKAGE_VERSION                = 0.1
+
+[Includes.common]
+  Include                        # Root include for the package
+
+[Guids.common]
+  gBlossomPkgTokenSpaceGuid       = { 0x6f0c3a1e, 0x2f4b, 0x4d59, {0x9c, 0x7a, 0x1b, 0x2d, 0x3e, 0x4f, 0x5a, 0x60 } }
+
+[Protocols]
+  ## Direct key readout published by BlossomKeyDxe and polled by BlossomMenu.
+  ## Include/Protocol/BlossomKey.h
+  gBlossomKeyProtocolGuid         = { 0x2f6a91c4, 0x7d38, 0x4e55, {0x9b, 0x0a, 0x4c, 0x61, 0x8f, 0x22, 0x5d, 0x37 } }
+
+[PcdsFixedAtBuild.common]
+  # Framebuffer that LK (the MTK bootloader) has already brought up and left
+  # in DDR. Values come from the blossom edk2-mt6765 port; the address sits
+  # inside the "Display Reserved" carve-out in Include/Configuration/DeviceMemoryMap.h.
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferAddress|0|UINT32|0x0000a400
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferWidth|0|UINT32|0x0000a401
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferHeight|0|UINT32|0x0000a402
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferPixelBpp|0|UINT32|0x0000a403
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferVisibleWidth|0|UINT32|0x0000a404
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferVisibleHeight|0|UINT32|0x0000a405
+  # Line stride in bytes. LK pads the 720-pixel line to 736 pixels (2944 bytes);
+  # using width*4 here is what skews the console on this panel.
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferStride|0|UINT32|0x0000a406
+
+  # PrePi copies its vector table here (Mu no longer declares this PCD).
+  gBlossomPkgTokenSpaceGuid.PcdCpuVectorBaseAddress|0|UINT32|0x0000a407
+
+  # Physical buttons. On the Redmi 9A the volume-down switch sits at keypad
+  # matrix position (row 0, column 0), and volume-up arrives on the MT6357
+  # home-key input. The power key is the MT6357 power key. The matrix codes
+  # below describe the keypad path; if a board puts a volume key elsewhere in
+  # the matrix, any unknown code still scrolls the menu.
+  gBlossomPkgTokenSpaceGuid.PcdBlossomKeyUpCode|0|UINT32|0x0000a410
+  gBlossomPkgTokenSpaceGuid.PcdBlossomKeyDownCode|1|UINT32|0x0000a411
+  gBlossomPkgTokenSpaceGuid.PcdBlossomPmicPowerKey|TRUE|BOOLEAN|0x0000a412
+
+  # Treat the MT6357 home key as volume up. The stock device tree maps the
+  # mt6357keys "home" child to KEY_VOLUMEUP (115).
+  gBlossomPkgTokenSpaceGuid.PcdBlossomPmicHomeKey|TRUE|BOOLEAN|0x0000a413
+
+  # Optional plain-GPIO volume keys. A pin is only used when it is muxed as
+  # GPIO, configured as an input and reads released at driver load; set a PCD
+  # to 0xFFFFFFFF to disable that pin.
+  gBlossomPkgTokenSpaceGuid.PcdBlossomVolumeUpGpio|92|UINT32|0x0000a414
+  gBlossomPkgTokenSpaceGuid.PcdBlossomVolumeDownGpio|93|UINT32|0x0000a415

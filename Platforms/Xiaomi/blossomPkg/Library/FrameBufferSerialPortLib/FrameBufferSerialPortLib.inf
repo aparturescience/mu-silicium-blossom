@@ -1,0 +1,31 @@
+[Defines]
+  INF_VERSION    = 0x00010005
+  BASE_NAME      = FrameBufferSerialPortLib
+  MODULE_TYPE    = BASE
+  VERSION_STRING = 1.0
+  LIBRARY_CLASS  = SerialPortLib
+
+[Sources.common]
+  FrameBufferSerialPortLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
+  blossomPkg/blossom.dec
+
+[LibraryClasses]
+  ArmLib
+  PcdLib
+  IoLib
+  HobLib
+  CompilerIntrinsicsLib
+  CacheMaintenanceLib
+
+[Pcd]
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferAddress
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferWidth
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferHeight
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferPixelBpp
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferStride
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferVisibleWidth
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferVisibleHeight
