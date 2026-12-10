@@ -103,11 +103,6 @@
   #
   KeypadDeviceLib|blossomPkg/Library/KeypadDeviceLib/KeypadDeviceLib.inf
 
-  #
-  # Boot option
-  #
-  PlatformBootOptionsLib|blossomPkg/Library/PlatformBootOptionsLib/PlatformBootOptionsLib.inf
-
 [Components]
   #
   # Display
@@ -119,8 +114,3 @@
   #
   SiliciumPkg/Drivers/KeypadDxe/KeypadDxe.inf
   SiliciumPkg/Drivers/KeypadDeviceDxe/KeypadDeviceDxe.inf
-
-  #
-  # Test menu: system, storage, keys, self test, and a way into the shell.
-  #
-  blossomPkg/Application/BlossomMenu/BlossomMenu.inf

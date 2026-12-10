@@ -50,9 +50,5 @@ the firmware there before it jumps to it.
 
 ## Status
 
-The image boots on the phone. The panel shows the console and the boot logo.
-The phone then powered off, because BDS had no boot option: Mu registers only
-"Internal Storage" and "USB Storage", and an Android eMMC has no bootable
-partition for them. The Blossom test menu is now the platform boot option, so
-BDS opens it instead of shutting down. Storage, keys and the shell are not yet
-confirmed on the device.
+The EDK II firmware in `~/mu-blossom` boots on the phone. This Mu-Silicium port
+builds and produces a boot image, but it has **not** been run on a device yet.

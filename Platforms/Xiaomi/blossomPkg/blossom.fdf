@@ -44,9 +44,6 @@ READ_LOCK_STATUS   = TRUE
   # Display (stride aware).
   INF blossomPkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
 
-  # Test menu, registered as the platform boot option.
-  INF blossomPkg/Application/BlossomMenu/BlossomMenu.inf
-
   !include MediaTekPkg/Extra.fdf.inc
 
 [FV.FVMAIN_COMPACT]
