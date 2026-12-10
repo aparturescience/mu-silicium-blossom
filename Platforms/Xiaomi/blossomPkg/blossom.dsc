@@ -40,12 +40,15 @@
   gArmPlatformTokenSpaceGuid.PcdCPUCorePrimaryStackSize|0x00040000
 
   #
-  # Arch Timer - only the non-secure physical timer is registered.
+  # Arch Timer. ArmTimerDxe registers all four PPIs, so each needs its own
+  # GIC number: 0 in two of them makes the second register fail with
+  # EFI_ALREADY_STARTED. The counter library uses the non-secure physical
+  # timer (PPI 30); the other three are only register slots.
   #
-  gArmTokenSpaceGuid.PcdArmArchTimerSecIntrNum|0
+  gArmTokenSpaceGuid.PcdArmArchTimerSecIntrNum|29
   gArmTokenSpaceGuid.PcdArmArchTimerIntrNum|30
-  gArmTokenSpaceGuid.PcdArmArchTimerVirtIntrNum|0
-  gArmTokenSpaceGuid.PcdArmArchTimerHypIntrNum|0
+  gArmTokenSpaceGuid.PcdArmArchTimerVirtIntrNum|27
+  gArmTokenSpaceGuid.PcdArmArchTimerHypIntrNum|26
 
   #
   # SMBIOS
