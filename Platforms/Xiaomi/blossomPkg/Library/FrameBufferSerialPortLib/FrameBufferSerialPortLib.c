@@ -97,9 +97,10 @@ void FbConReset(void)
 	m_Position.x = 0;
 	m_Position.y = 0;
 
-	// Calc max position.
+	// Calc max position. The text starts below the top offset, so the last
+	// row has to move up by the same amount.
 	m_MaxPosition.x = gWidth / (FONT_WIDTH + 1);
-	m_MaxPosition.y = (gHeight - 1) / FONT_HEIGHT;
+	m_MaxPosition.y = (gHeight - 1 - FixedPcdGet32 (PcdMipiFrameBufferTextTopOffset)) / FONT_HEIGHT;
 
 	// Reset color.
 	m_Color.Foreground = FB_BGRA8888_WHITE;
@@ -148,6 +149,8 @@ paint:
 	ArmDisableInterrupts();
 
 	Pixels = (void*)FixedPcdGet32(PcdMipiFrameBufferAddress);
+	// Start below the front camera hole.
+	Pixels += FixedPcdGet32 (PcdMipiFrameBufferTextTopOffset) * gStride;
 	Pixels += m_Position.y * ((gStride) * FONT_HEIGHT);
 	Pixels += m_Position.x * scale_factor * ((gBpp / 8) * (FONT_WIDTH + 1));
 

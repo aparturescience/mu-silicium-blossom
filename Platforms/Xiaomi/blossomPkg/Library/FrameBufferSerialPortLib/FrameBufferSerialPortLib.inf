@@ -27,5 +27,6 @@
   gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferHeight
   gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferPixelBpp
   gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferStride
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferTextTopOffset
   gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferVisibleWidth
   gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferVisibleHeight

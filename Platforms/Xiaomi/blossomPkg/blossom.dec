@@ -37,6 +37,9 @@
   # Line stride in bytes. LK pads the 720-pixel line to 736 pixels (2944 bytes);
   # using width*4 here is what skews the console on this panel.
   gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferStride|0|UINT32|0x0000a406
+  # Pixels from the panel top edge to the first text line. Keeps the first
+  # lines out of the front camera hole.
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferTextTopOffset|0|UINT32|0x0000a408
 
   # PrePi copies its vector table here (Mu no longer declares this PCD).
   gBlossomPkgTokenSpaceGuid.PcdCpuVectorBaseAddress|0|UINT32|0x0000a407

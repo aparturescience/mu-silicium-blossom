@@ -70,6 +70,8 @@
   gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferVisibleHeight|1600
   gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferPixelBpp|32
   gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferStride|2944
+  # First text line 10 pixels below the panel top edge (camera hole).
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferTextTopOffset|10
 
   #
   # Storage
@@ -79,9 +81,11 @@
 [PcdsFeatureFlag]
   #
   # Console text is painted by FrameBufferSerialPortLib, which honours the
-  # panel stride. GOP output would draw a second, overlapping console.
+  # panel stride. ConSplitterDxe asserts when this is FALSE, so keep it TRUE;
+  # GraphicsConsoleDxe is left out of the FV instead, and it is the driver
+  # that would draw a second, overlapping console through the GOP.
   #
-  gEfiMdeModulePkgTokenSpaceGuid.PcdConOutGopSupport|FALSE
+  gEfiMdeModulePkgTokenSpaceGuid.PcdConOutGopSupport|TRUE
 
 [LibraryClasses]
   #
