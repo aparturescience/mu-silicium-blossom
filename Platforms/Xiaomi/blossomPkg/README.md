@@ -48,12 +48,29 @@ the firmware there before it jumps to it.
   validated for MT6765 and the DSDT describes eight cores.
 - **One core.** `PcdCoreCount` is 1, as in the EDK II build that boots on this
   phone.
+- **Storage not confirmed on device.** eMMC/SD access depends on clocks LK
+  leaves on; not yet tested.
+- **Keys not confirmed on device.** Volume up/down and power key paths are
+  ported but not yet verified for stable navigation.
+- **Shell not confirmed on device.**
+- **Console 10 px top offset not yet verified on device.**
+- **Framebuffer newline scrolling at the bottom is reverted; not yet verified.**
+- **BlossomMenu.uni STR_MODULE_ABSTRACT not picked up (cosmetic).**
 
 ## Status
 
 The image boots on the phone. The panel shows the console and the boot logo.
-The phone then powered off, because BDS had no boot option: Mu registers only
-"Internal Storage" and "USB Storage", and an Android eMMC has no bootable
-partition for them. The Blossom test menu is now the platform boot option, so
-BDS opens it instead of shutting down. Storage, keys and the shell are not yet
-confirmed on the device.
+The Blossom test menu is the platform boot option, so BDS opens it instead of
+shutting down. The redraw-under bug is fixed: ClearScreen now clears the
+framebuffer. The latest image md5 is 6f59915fda527f47793d6a1f46ce6131.
+Device self-test reports 11 passed, 0 failed.
+
+Working (device-proven or reported):
+- Boot to the Blossom test menu.
+- Console text and boot logo on the panel.
+- ClearScreen clears the framebuffer (redraw-under bug fixed).
+- ACPI self-test passes.
+
+Not yet confirmed on device:
+- Storage (eMMC/SD), keys (volume/power), shell.
+- Console 10 px top offset and bottom newline scrolling.
