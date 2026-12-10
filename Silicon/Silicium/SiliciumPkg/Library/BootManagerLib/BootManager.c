@@ -6,6 +6,7 @@
 **/
 
 #include <Library/PcdLib.h>
+#include <Library/DevicePathLib.h>
 #include <Library/DebugLib.h>
 #include <Library/AcpiTableUpdateLib.h>
 #include <Library/DeviceBootManagerLib.h>
@@ -52,6 +53,43 @@ PlatformBootManagerBeforeConsole ()
   EfiBootManagerUpdateConsoleVariable (ConIn,  (EFI_DEVICE_PATH_PROTOCOL *)&UsbKeyboardDevicePath, NULL);
   EfiBootManagerUpdateConsoleVariable (ConOut, (EFI_DEVICE_PATH_PROTOCOL *)&DisplayDevicePath, NULL);
   EfiBootManagerUpdateConsoleVariable (ErrOut, (EFI_DEVICE_PATH_PROTOCOL *)&DisplayDevicePath, NULL);
+
+  //
+  // Platforms that draw the console through a SerialPortLib (e.g. blossom's
+  // FrameBufferSerialPortLib) expose text via SimpleTextInOutSerial instead of
+  // GraphicsConsoleDxe. Register every SimpleTextIn/Out handle's device path
+  // so ConSplitter aggregates them and ConOut/ConIn/ErrOut actually produce
+  // text. Safe no-op when no such handles exist.
+  //
+  {
+    EFI_HANDLE  *Handles = NULL;
+    UINTN       Count = 0;
+    UINTN       Index;
+    EFI_DEVICE_PATH_PROTOCOL  *Dp;
+
+    if (!EFI_ERROR (gBS->LocateHandleBuffer (ByProtocol, &gEfiSimpleTextOutProtocolGuid, NULL, &Count, &Handles))) {
+      for (Index = 0; Index < Count; Index++) {
+        Dp = (EFI_DEVICE_PATH_PROTOCOL *) DevicePathFromHandle (Handles[Index]);
+        if (Dp != NULL) {
+          EfiBootManagerUpdateConsoleVariable (ConOut, Dp, NULL);
+          EfiBootManagerUpdateConsoleVariable (ErrOut, Dp, NULL);
+        }
+      }
+      FreePool (Handles);
+    }
+
+    Handles = NULL;
+    Count = 0;
+    if (!EFI_ERROR (gBS->LocateHandleBuffer (ByProtocol, &gEfiSimpleTextInProtocolGuid, NULL, &Count, &Handles))) {
+      for (Index = 0; Index < Count; Index++) {
+        Dp = (EFI_DEVICE_PATH_PROTOCOL *) DevicePathFromHandle (Handles[Index]);
+        if (Dp != NULL) {
+          EfiBootManagerUpdateConsoleVariable (ConIn, Dp, NULL);
+        }
+      }
+      FreePool (Handles);
+    }
+  }
 
   // Execute Secondary Before Console
   DeviceBootManagerBeforeConsole (NULL, NULL);

@@ -110,6 +110,11 @@
 
 [Components]
   #
+  # ACPI Tables (MT6768-derived; unvalidated for MT6765)
+  #
+  blossom/AcpiTables.inf
+
+  #
   # Display
   #
   blossomPkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
@@ -117,8 +122,7 @@
   #
   # Input
   #
-  SiliciumPkg/Drivers/KeypadDxe/KeypadDxe.inf
-  SiliciumPkg/Drivers/KeypadDeviceDxe/KeypadDeviceDxe.inf
+  blossomPkg/Drivers/BlossomKeyDxe/BlossomKeyDxe.inf
 
   #
   # Test menu: system, storage, keys, self test, and a way into the shell.

@@ -56,7 +56,9 @@ LibGetTime (
 
   // Set Dummy Day
   SecondsPerDay = 24 * 60 * 60;
-  Time->Day = (ElapsedSeconds / SecondsPerDay);
+  // Day must stay in 1..31; the performance counter wraps past a month,
+  // so fold it back into a valid day instead of returning 0 on a fresh boot.
+  Time->Day = (UINTN)((ElapsedSeconds / SecondsPerDay) % 31U) + 1U;
   ElapsedSeconds %= SecondsPerDay;
 
   // Set Dummy Hour

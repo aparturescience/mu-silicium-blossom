@@ -7,6 +7,7 @@
 [Defines]
   INF_VERSION                    = 0x0001001a
   BASE_NAME                      = BlossomMenu
+  MODULE_UNI_FILE                = BlossomMenu.uni
   FILE_GUID                      = c4a7f2d0-58b3-4b6e-8c19-2f7d90ab5e33
   MODULE_TYPE                    = UEFI_APPLICATION
   VERSION_STRING                 = 1.0

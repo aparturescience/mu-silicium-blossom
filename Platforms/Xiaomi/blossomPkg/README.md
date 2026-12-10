@@ -43,8 +43,9 @@ the firmware there before it jumps to it.
 - **No MT6765 clock driver.** The null clock table is used, so `MsdcImplLib`
   reports a fixed 200 MHz source clock and does not program any gate. Storage
   depends on the clocks LK set up.
-- **No ACPI tables.** The AML set in `Silicium-ACPI` only covers MT6768, so the
-  ACPI table driver runs without tables.
+- **ACPI tables are MT6768-derived.** blossom now ships the MT6768 table set
+  (APIC/GTDT/FACP/DSDT) so the ACPI self-test passes, but they have not been
+  validated for MT6765 and the DSDT describes eight cores.
 - **One core.** `PcdCoreCount` is 1, as in the EDK II build that boots on this
   phone.
 

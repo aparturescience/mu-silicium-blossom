@@ -10,9 +10,11 @@
 **/
 
 #include <Uefi.h>
+#include <Library/DebugLib.h>
 
 #include <Library/BaseMemoryLib.h>
 #include <Library/PlatformBootOptionsLib.h>
+#include <Library/MemoryAllocationLib.h>
 
 //
 // FILE_GUID of blossomPkg/Application/BlossomMenu/BlossomMenu.inf.
@@ -21,16 +23,28 @@ STATIC EFI_GUID  mBlossomMenuFileGuid = {
   0xc4a7f2d0, 0x58b3, 0x4b6e, { 0x8c, 0x19, 0x2f, 0x7d, 0x90, 0xab, 0x5e, 0x33 }
 };
 
-STATIC EFI_PLATFORM_BOOT_OPTION  mBootOptions[] = {
-  { L"Blossom Test Menu", &mBlossomMenuFileGuid, LOAD_OPTION_ACTIVE }
-};
-
 VOID
 GetPlatformBootOptions (
   OUT EFI_PLATFORM_BOOT_OPTION  **BootOption,
   OUT UINT8                     *BootOptionCount
   )
 {
-  *BootOption      = mBootOptions;
-  *BootOptionCount = (UINT8)(sizeof (mBootOptions) / sizeof (mBootOptions[0]));
+  EFI_PLATFORM_BOOT_OPTION  *Options;
+
+  //
+  // The caller frees this buffer, so it must come from the pool.
+  //
+  Options = AllocatePool (sizeof (EFI_PLATFORM_BOOT_OPTION));
+  if (Options == NULL) {
+    *BootOption      = NULL;
+    *BootOptionCount = 0;
+    return;
+  }
+
+  Options[0].AppName        = L"Blossom Test Menu";
+  Options[0].AppGuid        = &mBlossomMenuFileGuid;
+  Options[0].LoadAttribute  = LOAD_OPTION_ACTIVE;
+
+  *BootOption      = Options;
+  *BootOptionCount = 1;
 }

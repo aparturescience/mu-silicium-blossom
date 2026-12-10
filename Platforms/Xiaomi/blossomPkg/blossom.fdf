@@ -47,7 +47,46 @@ READ_LOCK_STATUS   = TRUE
   # Test menu, registered as the platform boot option.
   INF blossomPkg/Application/BlossomMenu/BlossomMenu.inf
 
-  !include MediaTekPkg/Extra.fdf.inc
+  # ACPI (MT6768-derived tables; unvalidated for MT6765).
+  INF MdeModulePkg/Universal/Acpi/AcpiTableDxe/AcpiTableDxe.inf
+  INF MdeModulePkg/Universal/Acpi/AcpiPlatformDxe/AcpiPlatformDxe.inf
+  INF RuleOverride = ACPITABLE blossom/AcpiTables.inf
+
+
+  #
+  # UEFI Applications (BootManagerMenuApp dropped: BlossomMenu replaces it)
+  #
+  INF PcBdsPkg/MsBootPolicy/MsBootPolicy.inf
+
+  #
+  # Remaining UEFI Drivers
+  #
+  INF MdeModulePkg/Universal/SetupBrowserDxe/SetupBrowserDxe.inf
+
+  #
+  # RAW Files
+  #
+!if $(ENABLE_SECUREBOOT) == 1
+  FILE FREEFORM = PCD (gSiliciumPkgTokenSpaceGuid.PcdSiPolicyFile) {
+    SECTION RAW = SiliciumPkg/Include/Resources/SecureBoot/SiPolicy.p7b
+    SECTION UI = "SiPolicy.p7b"
+  }
+!endif
+
+  FILE FREEFORM = PCD (gOemPkgTokenSpaceGuid.PcdLogoFile) {
+    SECTION RAW = SiliciumPkg/Include/Resources/BootLogo.bmp
+    SECTION UI = "BootLogo.bmp"
+  }
+
+  FILE FREEFORM = PCD (gSiliciumPkgTokenSpaceGuid.PcdNoBootOSFile) {
+    SECTION RAW = SiliciumPkg/Include/Resources/NoBootOS.bmp
+    SECTION UI = "NoBootOS.bmp"
+  }
+
+  FILE FREEFORM = PCD (gSiliciumPkgTokenSpaceGuid.PcdMassStorageBmpFile) {
+    SECTION RAW = SiliciumPkg/Include/Resources/MassStorage.bmp
+    SECTION UI = "MassStorage.bmp"
+  }
 
 [FV.FVMAIN_COMPACT]
 FvAlignment        = 8

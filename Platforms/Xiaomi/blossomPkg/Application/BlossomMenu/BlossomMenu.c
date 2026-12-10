@@ -29,6 +29,7 @@
 #include <Library/TimerLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
+#include <Library/DebugLib.h>
 #include <Library/UefiRuntimeServicesTableLib.h>
 
 #include <IndustryStandard/Acpi10.h>
@@ -98,6 +99,7 @@ STATIC EFI_SIMPLE_TEXT_INPUT_PROTOCOL   *mConIn;
 STATIC EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *mConOut;
 STATIC BLOSSOM_KEY_PROTOCOL             *mKeyDrv;
 STATIC UINTN                            mSelection;
+STATIC BOOLEAN                          mMenuNeedsRedraw;
 
 STATIC EFI_EVENT  mTickEvent;
 STATIC UINT64     mTickCount;
@@ -1891,6 +1893,7 @@ DrawMain (
 {
   UINTN  Index;
 
+
   ClearScreen ();
   DrawTitle (NULL);
 
@@ -1995,9 +1998,18 @@ UefiMain (
   mConIn  = gST->ConIn;
   mKeyDrv = NULL;
 
+
+  //
+  // Disable the watchdog so a long-running (or stuck) menu does not reset
+  // the device. SetWatchdogTimer (0,...) disables it.
+  //
+  gBS->SetWatchdogTimer (0, 0, 0, NULL);
+
   if (mConOut == NULL) {
     return EFI_DEVICE_ERROR;
   }
+
+  mConOut->ClearScreen (mConOut);
 
   //
   // Read the buttons through the driver's own protocol: ConSplitter only
@@ -2006,13 +2018,22 @@ UefiMain (
   //
   gBS->LocateProtocol (&gBlossomKeyProtocolGuid, NULL, (VOID **)&mKeyDrv);
 
+
   if (!HaveInput ()) {
-    Print (L"\r\n  Blossom menu: no console input device, continuing to the shell.\r\n");
-    return EFI_SUCCESS;
+    Print (L"  (no console input device detected)\r\n");
   }
 
+  mMenuNeedsRedraw = TRUE;
+
   for (;;) {
-    DrawMain ();
+    //
+    // Draw only when the screen actually needs to change. Redrawing on every
+    // pass made the panel flicker and painted over the boot text.
+    //
+    if (mMenuNeedsRedraw) {
+      DrawMain ();
+      mMenuNeedsRedraw = FALSE;
+    }
 
     //
     // Stay here until a button is pressed. The menu used to return to the
@@ -2021,7 +2042,7 @@ UefiMain (
     //
     if (EFI_ERROR (ReadKey (0, &Key))) {
       if (!HaveInput ()) {
-        return EFI_SUCCESS;
+        gBS->Stall (250000);
       }
 
       continue;
@@ -2030,10 +2051,12 @@ UefiMain (
     switch (Key.ScanCode) {
       case SCAN_UP:
         mSelection = (mSelection == 0) ? ITEM_COUNT - 1 : mSelection - 1;
+        mMenuNeedsRedraw = TRUE;
         break;
 
       case SCAN_DOWN:
         mSelection = (mSelection + 1) % ITEM_COUNT;
+        mMenuNeedsRedraw = TRUE;
         break;
 
       default:
@@ -2056,6 +2079,7 @@ UefiMain (
       // Irreversible: this one does not return on success.
       //
       RunHandoffTest ();
+      mMenuNeedsRedraw = TRUE;
       continue;
     }
 
@@ -2072,9 +2096,11 @@ UefiMain (
       // power selects, and XnuBoot returns to this menu when done.
       //
       LaunchXnuBoot ();
+      mMenuNeedsRedraw = TRUE;
       continue;
     }
 
     RunPage (mSelection);
+    mMenuNeedsRedraw = TRUE;
   }
 }

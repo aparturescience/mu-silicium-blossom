@@ -1,0 +1,49 @@
+## @file
+#  Blossom button driver.
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001a
+  BASE_NAME                      = BlossomKeyDxe
+  FILE_GUID                      = 8e31b0a4-1d7c-4e2a-9d55-6a1c0f4b7e21
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = BlossomKeyDxeEntry
+
+[Sources]
+  BlossomKeyDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Platforms/Xiaomi/blossomPkg/blossom.dec
+  Silicon/Silicium/SiliciumPkg/SiliciumPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  DebugLib
+  BaseLib
+  BaseMemoryLib
+  IoLib
+  PcdLib
+
+[Protocols]
+  gEfiDevicePathProtocolGuid
+  gEfiSimpleTextInProtocolGuid
+  gBlossomKeyProtocolGuid
+  gKeypadDeviceProtocolGuid
+
+[Guids]
+  gEfiConsoleInDeviceGuid
+
+[Pcd]
+  gBlossomPkgTokenSpaceGuid.PcdBlossomKeyUpCode
+  gBlossomPkgTokenSpaceGuid.PcdBlossomKeyDownCode
+  gBlossomPkgTokenSpaceGuid.PcdBlossomPmicPowerKey
+  gBlossomPkgTokenSpaceGuid.PcdBlossomPmicHomeKey
+  gBlossomPkgTokenSpaceGuid.PcdBlossomVolumeUpGpio
+  gBlossomPkgTokenSpaceGuid.PcdBlossomVolumeDownGpio
+
+[Depex]
+  TRUE

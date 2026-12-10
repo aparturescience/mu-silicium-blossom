@@ -1,0 +1,10 @@
+// /** @file
+// Blossom navigation menu.
+//
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+//
+// **/
+
+#string STR_MODULE_ABSTRACT             #language en-US "Blossom Test Menu"
+
+#string STR_MODULE_DESCRIPTION          #language en-US "Test menu: system, storage, keys, self test."
