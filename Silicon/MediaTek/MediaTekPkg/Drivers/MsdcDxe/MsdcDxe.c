@@ -1309,7 +1309,7 @@ SdCardIdentification (
 
   Status = SdSendIfCond (PassThru);
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "MsdcDxe: SdSendIfCond failed with status %r\n", Status));
+    DEBUG ((DEBUG_ERROR, "MsdcDxe: No SD card on controller %d (SdSendIfCond %r)\n", Private->Index, Status));
     return Status;
   }
 
@@ -1423,7 +1423,7 @@ InitMsdc (
     }
 
     if (EFI_ERROR(Status)) {
-      DEBUG ((DEBUG_ERROR, "MsdcDxe: Failed to detect card! %r\n", Status));
+      DEBUG ((DEBUG_ERROR, "MsdcDxe: No card on controller %d (%r)\n", Private->Index, Status));
       Status = EFI_SUCCESS;
       FreePool (Private);
       FreePool (DevicePath);
