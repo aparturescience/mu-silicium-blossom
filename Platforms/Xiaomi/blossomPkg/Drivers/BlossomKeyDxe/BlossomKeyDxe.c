@@ -122,7 +122,7 @@
 #define KEY_POLL_PERIOD_100NS  (20U * 10000U)
 #define KEY_HOLD_POLLS         50U
 #define KEY_DEBOUNCE_SAMPLES   3U
-#define KEY_COALESCE_POLLS     3U
+#define KEY_COALESCE_POLLS     5U
 #define KEY_NONE               KPD_KEY_COUNT
 
 #define KEY_QUEUE_SIZE  16U
@@ -173,6 +173,7 @@ STATIC UINTN    mCandidateCode;
 STATIC UINTN    mCandidateCount;
 STATIC UINTN    mAppliedCode;
 STATIC UINTN    mMatrixLastCode = KEY_NONE;
+STATIC UINTN    mMatrixReleasePolls = 0;
 
 STATIC UINTN    mKeyUpCode;
 STATIC UINTN    mKeyDownCode;
@@ -505,10 +506,18 @@ ScanMatrix (
   Code = LowestPressedKey (State);
 
   if (Code == KEY_NONE) {
-    mCandidateCount = 0;
-    mAppliedCode    = KEY_NONE;
+    if (mMatrixReleasePolls < KEY_DEBOUNCE_SAMPLES) {
+      mMatrixReleasePolls++;
+    }
+    if (mMatrixReleasePolls >= KEY_DEBOUNCE_SAMPLES) {
+      mCandidateCount = 0;
+      mCandidateCode  = KEY_NONE;
+      mAppliedCode    = KEY_NONE;
+    }
     return KEY_NONE;
   }
+
+  mMatrixReleasePolls = 0;
 
   if (Code == mCandidateCode) {
     mCandidateCount++;
@@ -556,7 +565,11 @@ PollKeys (
         EmitKey (SCAN_DOWN, L'\0');
       }
     }
-    mMatrixLastCode = Code;
+    if (Code != KEY_NONE) {
+      mMatrixLastCode = Code;
+    } else if (mMatrixReleasePolls >= KEY_DEBOUNCE_SAMPLES) {
+      mMatrixLastCode = KEY_NONE;
+    }
   }
 
   //

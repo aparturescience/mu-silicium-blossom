@@ -100,6 +100,7 @@ STATIC EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *mConOut;
 STATIC BLOSSOM_KEY_PROTOCOL             *mKeyDrv;
 STATIC UINTN                            mSelection;
 STATIC BOOLEAN                          mMenuNeedsRedraw;
+STATIC UINT64                           mLastNavTick;
 
 STATIC EFI_EVENT  mTickEvent;
 STATIC UINT64     mTickCount;
@@ -2046,6 +2047,21 @@ UefiMain (
       }
 
       continue;
+    }
+
+    //
+    // Drop navigation keys that arrive too close together.
+    //
+    if ((Key.ScanCode == SCAN_UP) || (Key.ScanCode == SCAN_DOWN)) {
+      UINT64  Now = GetPerformanceCounter ();
+      UINT64  Freq = GetPerformanceCounterProperties (NULL, NULL);
+      if ((Freq != 0) && (mLastNavTick != 0) &&
+          ((Now - mLastNavTick) < (Freq / 5ULL))) {
+        continue;
+      }
+      if (Freq != 0) {
+        mLastNavTick = Now;
+      }
     }
 
     switch (Key.ScanCode) {
