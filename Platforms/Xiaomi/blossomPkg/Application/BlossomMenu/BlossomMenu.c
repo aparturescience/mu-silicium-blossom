@@ -2497,9 +2497,14 @@ SpiInit (
   // Enable the SPI3 clock: clear topckgen spi_sel gate (bit 31 of CLK_CFG_2).
   MmioWrite32 (0x10000068UL, (1U << 31));
   gBS->Stall (50);
-  // Enable the SPI3 infracfg CG (bit 10).
+  // Enable the SPI3 infracfg CG (bit 10): try set register 0xA4.
   MmioWrite32 (0x100010A4UL, (1U << 10));
   gBS->Stall (100);
+  // If not set, try clear register 0xA8 (in case polarity is inverted).
+  if (!(MmioRead32 (0x100010ACUL) & (1U << 10))) {
+    MmioWrite32 (0x100010A8UL, (1U << 10));
+    gBS->Stall (100);
+  }
   MmioWrite32 (SPI3_BASE + SPI_CMD, SPI_CMD_RST);
   gBS->Stall (50);
   MmioWrite32 (SPI3_BASE + SPI_CMD, 0);
