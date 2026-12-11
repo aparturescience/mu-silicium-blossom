@@ -2617,6 +2617,10 @@ RunTouchPage (
   Print (L"\r\n  CMD: %08x  STAT0: %08x",
          MmioRead32 (SPI3_BASE + 0x18),
          MmioRead32 (SPI3_BASE + 0x1c));
+  Print (L"\r\n  CLKCFG2: %08x  IFRSTAT: %08x  CFG0: %08x",
+         MmioRead32 (0x10000060UL),
+         MmioRead32 (0x1020E0ACUL),
+         MmioRead32 (SPI3_BASE + 0x00));
 
   Print (L"\r\n\r\n  Any key returns to the menu.\r\n");
   ReadKey (0, &Key);
