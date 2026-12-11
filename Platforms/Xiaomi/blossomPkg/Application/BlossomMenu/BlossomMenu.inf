@@ -27,6 +27,7 @@
   UefiBootServicesTableLib
   UefiRuntimeServicesTableLib
   UefiLib
+  DxeServicesTableLib
   PrintLib
   BaseLib
   BaseMemoryLib
@@ -36,7 +37,6 @@
   CacheMaintenanceLib
   TimerLib
   DebugLib
-  DxeServicesTableLib
   ArmMmuLib
 
 [Protocols]

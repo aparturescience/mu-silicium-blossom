@@ -2650,6 +2650,14 @@ RunTouchPage (
     EFI_STATUS ast = ArmSetMemoryAttributes (SPI3_BASE, 0x1000, ARM_MEMORY_REGION_ATTRIBUTE_DEVICE, 0);
     Print (L"\r\n  ArmSetMemoryAttr SPI3: %r", ast);
   }
+  Print (L"  CFG1: %08x  TX_SRC: %08x  RX_DST: %08x",
+         MmioRead32 (SPI3_BASE + 0x04),
+         MmioRead32 (SPI3_BASE + 0x08),
+         MmioRead32 (SPI3_BASE + 0x0c));
+  Print (L"  TX_DATA: %08x  RX_DATA: %08x  STATUS1: %08x",
+         MmioRead32 (SPI3_BASE + 0x10),
+         MmioRead32 (SPI3_BASE + 0x14),
+         MmioRead32 (SPI3_BASE + 0x20));
   MmioWrite32 (SPI3_BASE + 0x00, 0x12345678U);
   gBS->Stall (10);
   Print (L"\r\n  write-test CFG0: %08x",
