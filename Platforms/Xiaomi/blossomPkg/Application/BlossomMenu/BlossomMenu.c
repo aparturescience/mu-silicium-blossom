@@ -2785,6 +2785,15 @@ RunSpiTestPage (
 
   Print (L"  Test 1: repeatability (5 reads of Novatek trim ID)\r\n");
 
+  // Warm-up read (discard): first read after reset is often invalid.
+  Tx[0] = 0xFF; Tx[1] = 0x03; Tx[2] = 0xEC;
+  SpiTransfer (Tx, Rx, 3);
+  gBS->Stall (20000);
+  Tx[0] = 0x4E;
+  for (Index = 1; Index < 8; Index++) Tx[Index] = 0x00;
+  SpiTransfer (Tx, Rx, 8);
+  gBS->Stall (100000);
+
   AllSame = TRUE;
   AnyZero = FALSE;
   for (T = 0; T < 5; T++) {
