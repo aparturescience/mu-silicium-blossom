@@ -5,6 +5,8 @@
 #include <Library/DxeServicesTableLib.h>
 #include <Library/DebugLib.h>
 #include <Library/IoLib.h>
+#include <Library/ArmLib.h>
+#include <Library/ArmMmuLib.h>
 
 #define SPI3_BASE  0x11013000UL
 #define SPI3_SIZE  0x1000
@@ -26,18 +28,21 @@ SpiMapDxeEntry (
   if (EFI_ERROR (Status) && Status != EFI_ALREADY_STARTED) {
     DEBUG ((DEBUG_ERROR, "SpiMapDxe: AddMemorySpace SPI3 failed %r\n", Status));
   }
+  ArmSetMemoryAttributes (SPI3_BASE, SPI3_SIZE, ARM_MEMORY_REGION_ATTRIBUTE_DEVICE, 0);
   gDS->SetMemorySpaceAttributes (SPI3_BASE, SPI3_SIZE, EFI_MEMORY_UC);
 
   Status = gDS->AddMemorySpace (EfiGcdMemoryTypeMemoryMappedIo, INFRACFG_BASE, INFRACFG_SIZE, 0xF);
   if (EFI_ERROR (Status) && Status != EFI_ALREADY_STARTED) {
     DEBUG ((DEBUG_ERROR, "SpiMapDxe: AddMemorySpace infracfg failed %r\n", Status));
   }
+  ArmSetMemoryAttributes (INFRACFG_BASE, INFRACFG_SIZE, ARM_MEMORY_REGION_ATTRIBUTE_DEVICE, 0);
   gDS->SetMemorySpaceAttributes (INFRACFG_BASE, INFRACFG_SIZE, EFI_MEMORY_UC);
 
   Status = gDS->AddMemorySpace (EfiGcdMemoryTypeMemoryMappedIo, TOPCKGEN_BASE, TOPCKGEN_SIZE, 0xF);
   if (EFI_ERROR (Status) && Status != EFI_ALREADY_STARTED) {
     DEBUG ((DEBUG_ERROR, "SpiMapDxe: AddMemorySpace topckgen failed %r\n", Status));
   }
+  ArmSetMemoryAttributes (TOPCKGEN_BASE, TOPCKGEN_SIZE, ARM_MEMORY_REGION_ATTRIBUTE_DEVICE, 0);
   gDS->SetMemorySpaceAttributes (TOPCKGEN_BASE, TOPCKGEN_SIZE, EFI_MEMORY_UC);
 
   return EFI_SUCCESS;

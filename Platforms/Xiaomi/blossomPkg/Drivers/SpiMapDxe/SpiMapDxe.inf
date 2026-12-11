@@ -18,6 +18,7 @@
   MdeModulePkg/MdeModulePkg.dec
   Platforms/Xiaomi/blossomPkg/blossom.dec
   Silicon/Silicium/SiliciumPkg/SiliciumPkg.dec
+  UefiCpuPkg/UefiCpuPkg.dec
 
 [LibraryClasses]
   UefiDriverEntryPoint
@@ -26,6 +27,8 @@
   DebugLib
   BaseLib
   IoLib
+  ArmLib
+  ArmMmuLib
 
 [Depex]
   TRUE
