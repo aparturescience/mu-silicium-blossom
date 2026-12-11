@@ -18,6 +18,8 @@
 
 [Packages]
   MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  UefiCpuPkg/UefiCpuPkg.dec
   Platforms/Xiaomi/blossomPkg/blossom.dec
 
 [LibraryClasses]
@@ -35,6 +37,7 @@
   TimerLib
   DebugLib
   DxeServicesTableLib
+  ArmMmuLib
 
 [Protocols]
   gEfiBlockIoProtocolGuid
