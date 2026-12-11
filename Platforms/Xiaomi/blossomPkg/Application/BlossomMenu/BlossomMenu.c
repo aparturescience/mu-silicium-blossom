@@ -119,12 +119,10 @@ STATIC BOOLEAN        mHaveLastKey;
 STATIC CONST CHAR16  *mItems[] = {
   L"System",
   L"Files",
-  L"Touch",
   L"Storage",
   L"Keys / GPIO",
   L"Self Test",
   L"Interrupts",
-  L"XNU boot",
   L"Handoff test",
   L"SPI Test",
   L"Reboot"
@@ -137,14 +135,12 @@ STATIC CONST CHAR16  *mItems[] = {
 // menu has no exit item: every selection opens a page or reboots the phone.
 //
 #define ITEM_FILES     1
-#define ITEM_TOUCH     2
-#define ITEM_STORAGE   3
-#define ITEM_KEYS      4
-#define ITEM_SELFTEST  5
-#define ITEM_XNU       7
-#define ITEM_HANDOFF   8
-#define ITEM_SPITEST   9
-#define ITEM_REBOOT    10
+#define ITEM_STORAGE   2
+#define ITEM_KEYS      3
+#define ITEM_SELFTEST  4
+#define ITEM_HANDOFF   6
+#define ITEM_SPITEST   7
+#define ITEM_REBOOT    8
 
 STATIC
 UINT32
@@ -1598,9 +1594,6 @@ DrawPage (
     case 0:
       DrawSystemPage ();
       break;
-    case ITEM_TOUCH:
-      DrawStoragePage ();  // placeholder, RunTouchPage handles itself
-      break;
     case ITEM_STORAGE:
       DrawStoragePage ();
       break;
@@ -2664,106 +2657,6 @@ SpiTransfer (
 
 STATIC
 VOID
-RunTouchPage (
-  VOID
-  )
-{
-  UINT8  Tx[8];
-  UINT8  Rx[8];
-  UINTN  Index;
-  EFI_INPUT_KEY  Key;
-
-  ClearScreen ();
-  DrawTitle (L"Touch (SPI3 probe)");
-
-  SpiInit ();
-
-  // Novatek NT36xxx trim-ID sequence: page select then read.
-  Tx[0] = 0xFF; Tx[1] = 0x03; Tx[2] = 0xEC;
-  SpiTransfer (Tx, Rx, 3);
-
-  Print (L"  SPI3 base 0x%lx\r\n", (UINT64)SPI3_BASE);
-  Print (L"  page-sel TX: FF 03 EC  RX: ");
-  for (Index = 0; Index < 3; Index++) {
-    Print (L"%02x ", Rx[Index]);
-  }
-  Print (L"  STAT0: %08x", MmioRead32 (SPI3_BASE + 0x1c));
-
-  Tx[0] = 0x4E;
-  for (Index = 1; Index < 8; Index++) {
-    Tx[Index] = 0x00;
-  }
-  SpiTransfer (Tx, Rx, 8);
-
-  Print (L"\r\n  read TX: ");
-  for (Index = 0; Index < 8; Index++) {
-    Print (L"%02x ", Tx[Index]);
-  }
-  Print (L"\r\n  read RX: ");
-  for (Index = 0; Index < 8; Index++) {
-    Print (L"%02x ", Rx[Index]);
-  }
-  Print (L"\r\n  CMD: %08x  STAT0: %08x",
-         MmioRead32 (SPI3_BASE + 0x18),
-         MmioRead32 (SPI3_BASE + 0x1c));
-  {
-    UINTN MapSize = 0, MapKey, DescSize;
-    UINT32 DescVer;
-    EFI_MEMORY_DESCRIPTOR *Map = NULL;
-    EFI_STATUS st = gBS->GetMemoryMap (&MapSize, Map, &MapKey, &DescSize, &DescVer);
-    MapSize += 2 * DescSize;
-    Map = AllocatePool (MapSize);
-    st = gBS->GetMemoryMap (&MapSize, Map, &MapKey, &DescSize, &DescVer);
-    Print (L"\r\n  GetMemoryMap: %r, size=%d", st, MapSize);
-    // Check if SPI3 is in the map
-    UINTN count = MapSize / DescSize;
-    BOOLEAN found = FALSE;
-    for (UINTN i = 0; i < count; i++) {
-      EFI_MEMORY_DESCRIPTOR *d = (EFI_MEMORY_DESCRIPTOR *)((UINT8 *)Map + i * DescSize);
-      if (d->PhysicalStart == SPI3_BASE) {
-        found = TRUE;
-        Print (L"  SPI3 found: type=%d attr=%lx", d->Type, d->Attribute);
-        break;
-      }
-    }
-    if (!found) Print (L"  SPI3 NOT in memory map");
-  }
-  {
-    EFI_STATUS ast = ArmSetMemoryAttributes (SPI3_BASE, 0x1000, ARM_MEMORY_REGION_ATTRIBUTE_DEVICE, 0);
-    Print (L"\r\n  ArmSetMemoryAttr SPI3: %r", ast);
-    Print (L"\r\n  GPIO21 mode=%d 22 mode=%d 23 mode=%d 24 mode=%d",
-           GpioMode (21), GpioMode (22), GpioMode (23), GpioMode (24));
-    Print (L"\r\n  PAD_SEL: %08x  CFG2: %08x",
-           MmioRead32 (SPI3_BASE + 0x24),
-           MmioRead32 (SPI3_BASE + 0x28));
-  }
-  Print (L"  CFG1: %08x  TX_SRC: %08x  RX_DST: %08x",
-         MmioRead32 (SPI3_BASE + 0x04),
-         MmioRead32 (SPI3_BASE + 0x08),
-         MmioRead32 (SPI3_BASE + 0x0c));
-  Print (L"  TX_DATA: %08x  RX_DATA: %08x  STATUS1: %08x",
-         MmioRead32 (SPI3_BASE + 0x10),
-         MmioRead32 (SPI3_BASE + 0x14),
-         MmioRead32 (SPI3_BASE + 0x20));
-  MmioWrite32 (SPI3_BASE + 0x00, 0x12345678U);
-  gBS->Stall (10);
-  Print (L"\r\n  write-test CFG0: %08x",
-         MmioRead32 (SPI3_BASE + 0x00));
-  Print (L"\r\n  CLKCFG2: %08x  IFRSTAT: %08x  CFG0: %08x",
-         MmioRead32 (0x10000060UL),
-         MmioRead32 (0x100010ACUL),
-         MmioRead32 (SPI3_BASE + 0x00));
-  Print (L"\r\n  MAINPLL_CON0: %08x  MAINPLL_PWR: %08x  AP_PLL_CON3: %08x", MmioRead32 (0x1000C23CUL), MmioRead32 (0x1000C248UL), MmioRead32 (0x1000C00CUL));
-  Print (L"\r\n  PLLON0: %08x  PLLON1: %08x", MmioRead32 (0x1000C044UL), MmioRead32 (0x1000C048UL));
-  Print (L"\r\n  CLKCFG_UPD: %08x  TOPCKGEN_00: %08x  TOPCKGEN_60: %08x", MmioRead32 (0x10000004UL), MmioRead32 (0x10000000UL), MmioRead32 (0x10000060UL));
-  Print (L"\r\n  SPI_COMMON_00: %08x  RESET_30: %08x  RESET_34: %08x", MmioRead32 (0x14002000UL), MmioRead32 (0x10001030UL), MmioRead32 (0x10001034UL));
-
-  Print (L"\r\n\r\n  Any key returns to the menu.\r\n");
-  ReadKey (0, &Key);
-}
-
-STATIC
-VOID
 RunSpiTestPage (
   VOID
   )
@@ -2890,84 +2783,6 @@ DrawMain (
   Print (L"  Volume +/-  move     Power tap  next     Hold power  select\r\n");
 }
 
-//
-// Launch the standalone XnuBoot UEFI application that lives in this same
-// firmware volume. This keeps a single copy of the XNU parser (in XnuBoot.c)
-// and makes it reachable with the volume buttons + power button, since no
-// keyboard is available on this device.
-//
-STATIC EFI_GUID  mXnuBootFileGuid = { 0x7a1b2c3d, 0x4e5f, 0x6071, { 0x82, 0x93, 0xa4, 0xb5, 0xc6, 0xd7, 0xe8, 0xf9 } };
-
-STATIC VOID
-LaunchXnuBoot (VOID)
-{
-  EFI_STATUS                       Status;
-  EFI_HANDLE                       *Handles;
-  UINTN                            Count, I;
-  EFI_FIRMWARE_VOLUME2_PROTOCOL     *Fv;
-  VOID                             *Buffer;
-  UINTN                            Size;
-  UINT32                           Auth;
-  EFI_HANDLE                       ImageHandle;
-  UINTN                            ExitDataSize;
-  CHAR16                           *ExitData;
-
-  Buffer = NULL;
-  Size   = 0;
-  Status = gBS->LocateHandleBuffer (ByProtocol, &gEfiFirmwareVolume2ProtocolGuid, NULL, &Count, &Handles);
-  if (EFI_ERROR (Status)) {
-    Print (L"  no firmware volume protocol: %r\r\n", Status);
-    return;
-  }
-
-  for (I = 0; I < Count; I++) {
-    Status = gBS->HandleProtocol (Handles[I], &gEfiFirmwareVolume2ProtocolGuid, (VOID **)&Fv);
-    if (EFI_ERROR (Status)) continue;
-    Buffer = NULL; Size = 0;
-    Status = Fv->ReadSection (Fv, &mXnuBootFileGuid, EFI_SECTION_PE32, 0, &Buffer, &Size, &Auth);
-    if (!EFI_ERROR (Status) && Buffer != NULL && Size != 0) break;
-    if (Buffer != NULL) FreePool (Buffer);
-    Buffer = NULL; Size = 0;
-  }
-  FreePool (Handles);
-
-  if (Buffer == NULL || Size == 0) {
-    Print (L"  XnuBoot.efi not found in any firmware volume.\r\n");
-    Print (L"\r\n  Press any button to return to the menu.\r\n");
-    {
-      EFI_INPUT_KEY  WaitKey;
-      ReadKey (0, &WaitKey);
-    }
-    return;
-  }
-
-  Print (L"  Loading XnuBoot.efi (%lu bytes)...\r\n", (UINT64)Size);
-  Status = gBS->LoadImage (FALSE, gImageHandle, NULL, Buffer, Size, &ImageHandle);
-  FreePool (Buffer);
-  if (EFI_ERROR (Status)) {
-    Print (L"  LoadImage failed: %r\r\n", Status);
-    Print (L"\r\n  Press any button to return to the menu.\r\n");
-    {
-      EFI_INPUT_KEY  WaitKey;
-      ReadKey (0, &WaitKey);
-    }
-    return;
-  }
-
-  Status = gBS->StartImage (ImageHandle, &ExitDataSize, &ExitData);
-  if (EFI_ERROR (Status)) {
-    Print (L"  StartImage failed: %r\r\n", Status);
-  } else {
-    Print (L"  XnuBoot returned: %r\r\n", Status);
-  }
-  if (ExitData != NULL) FreePool (ExitData);
-  
-  Print (L"\r\n  Press any button to return to the menu.\r\n");
-  {
-    EFI_INPUT_KEY  WaitKey;
-    ReadKey (0, &WaitKey);
-  }
-}
 
 EFI_STATUS
 EFIAPI
@@ -3066,25 +2881,8 @@ UefiMain (
       continue;
     }
 
-    if (mSelection == ITEM_XNU) {
-      //
-      // XNU parser test: runs the standalone XnuBoot application from this
-      // firmware volume. No keyboard needed - volume buttons navigate,
-      // power selects, and XnuBoot returns to this menu when done.
-      //
-      LaunchXnuBoot ();
-      mMenuNeedsRedraw = TRUE;
-      continue;
-    }
-
     if (mSelection == ITEM_FILES) {
       RunFilesPage ();
-      mMenuNeedsRedraw = TRUE;
-      continue;
-    }
-
-    if (mSelection == ITEM_TOUCH) {
-      RunTouchPage ();
       mMenuNeedsRedraw = TRUE;
       continue;
     }
