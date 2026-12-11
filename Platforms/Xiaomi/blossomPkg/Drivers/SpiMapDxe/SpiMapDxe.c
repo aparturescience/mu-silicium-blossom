@@ -10,6 +10,8 @@
 #define SPI3_SIZE  0x1000
 #define INFRACFG_BASE  0x1020E000UL
 #define INFRACFG_SIZE  0x1000
+#define TOPCKGEN_BASE  0x10000000UL
+#define TOPCKGEN_SIZE  0x1000
 
 EFI_STATUS
 EFIAPI
@@ -31,6 +33,12 @@ SpiMapDxeEntry (
     DEBUG ((DEBUG_ERROR, "SpiMapDxe: AddMemorySpace infracfg failed %r\n", Status));
   }
   gDS->SetMemorySpaceAttributes (INFRACFG_BASE, INFRACFG_SIZE, EFI_MEMORY_UC);
+
+  Status = gDS->AddMemorySpace (EfiGcdMemoryTypeMemoryMappedIo, TOPCKGEN_BASE, TOPCKGEN_SIZE, 0xF);
+  if (EFI_ERROR (Status) && Status != EFI_ALREADY_STARTED) {
+    DEBUG ((DEBUG_ERROR, "SpiMapDxe: AddMemorySpace topckgen failed %r\n", Status));
+  }
+  gDS->SetMemorySpaceAttributes (TOPCKGEN_BASE, TOPCKGEN_SIZE, EFI_MEMORY_UC);
 
   return EFI_SUCCESS;
 }
