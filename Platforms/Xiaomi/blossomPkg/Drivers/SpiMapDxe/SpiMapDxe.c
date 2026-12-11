@@ -25,11 +25,11 @@ SpiMapDxeEntry (
   EFI_STATUS Status;
 
   Status = gDS->AddMemorySpace (EfiGcdMemoryTypeMemoryMappedIo, SPI3_BASE, SPI3_SIZE, 0xF);
-  if (EFI_ERROR (Status) && Status != EFI_ALREADY_STARTED) {
-    DEBUG ((DEBUG_ERROR, "SpiMapDxe: AddMemorySpace SPI3 failed %r\n", Status));
-  }
-  ArmSetMemoryAttributes (SPI3_BASE, SPI3_SIZE, ARM_MEMORY_REGION_ATTRIBUTE_DEVICE, 0);
-  gDS->SetMemorySpaceAttributes (SPI3_BASE, SPI3_SIZE, EFI_MEMORY_UC);
+  DEBUG ((DEBUG_ERROR, "SpiMapDxe: AddMemorySpace SPI3 = %r\n", Status));
+  Status = ArmSetMemoryAttributes (SPI3_BASE, SPI3_SIZE, ARM_MEMORY_REGION_ATTRIBUTE_DEVICE, 0);
+  DEBUG ((DEBUG_ERROR, "SpiMapDxe: ArmSetMemoryAttributes SPI3 = %r\n", Status));
+  Status = gDS->SetMemorySpaceAttributes (SPI3_BASE, SPI3_SIZE, EFI_MEMORY_UC);
+  DEBUG ((DEBUG_ERROR, "SpiMapDxe: SetMemorySpaceAttributes SPI3 = %r\n", Status));
 
   Status = gDS->AddMemorySpace (EfiGcdMemoryTypeMemoryMappedIo, INFRACFG_BASE, INFRACFG_SIZE, 0xF);
   if (EFI_ERROR (Status) && Status != EFI_ALREADY_STARTED) {
