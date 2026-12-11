@@ -79,7 +79,7 @@ the firmware there before it jumps to it.
 The image boots on the phone. The panel shows the console and the boot logo.
 The Blossom test menu is the platform boot option, so BDS opens it instead of
 shutting down. The redraw-under bug is fixed: ClearScreen now clears the
-framebuffer. The latest image md5 is 2e0ab74be95ce55848eae3bba6eaf0c9.
+framebuffer. The latest image md5 is 17be70b82061d741be4389ec18c62538.
 Device self-test reports 11 passed, 0 failed.
 
 Working (device-proven or reported):
@@ -97,3 +97,4 @@ Working (device-proven or reported):
 - System page measures the CPU clock with PMCCNTR_EL0 and shows the core count.
 - ACPI MADT now enables all 8 cores; SMBIOS reports 8 cores (PcdCoreCount 8).
 - System page probes PSCI (SMC PSCI_VERSION) to check multi-core bring-up support.
+- Touch menu page probes the Novatek touch controller on SPI3 (0x11013000).

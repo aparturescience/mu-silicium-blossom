@@ -118,6 +118,7 @@ STATIC BOOLEAN        mHaveLastKey;
 STATIC CONST CHAR16  *mItems[] = {
   L"System",
   L"Files",
+  L"Touch",
   L"Storage",
   L"Keys / GPIO",
   L"Self Test",
@@ -134,12 +135,13 @@ STATIC CONST CHAR16  *mItems[] = {
 // menu has no exit item: every selection opens a page or reboots the phone.
 //
 #define ITEM_FILES     1
-#define ITEM_STORAGE   2
-#define ITEM_KEYS      3
-#define ITEM_SELFTEST  4
-#define ITEM_XNU       6
-#define ITEM_HANDOFF   7
-#define ITEM_REBOOT    8
+#define ITEM_TOUCH     2
+#define ITEM_STORAGE   3
+#define ITEM_KEYS      4
+#define ITEM_SELFTEST  5
+#define ITEM_XNU       7
+#define ITEM_HANDOFF   8
+#define ITEM_REBOOT    9
 
 STATIC
 UINT32
@@ -1593,6 +1595,9 @@ DrawPage (
     case 0:
       DrawSystemPage ();
       break;
+    case ITEM_TOUCH:
+      DrawStoragePage ();  // placeholder, RunTouchPage handles itself
+      break;
     case ITEM_STORAGE:
       DrawStoragePage ();
       break;
@@ -2469,6 +2474,125 @@ RunFilesPage (
   FileCloseAll ();
 }
 
+//
+// Minimal SPI controller probe for the Novatek touch on SPI3 (0x11013000).
+// Polling only; untested on device. Reads a small buffer and prints it.
+//
+#define SPI3_BASE  0x11013000UL
+#define SPI_CFG0   0x00
+#define SPI_CFG1   0x04
+#define SPI_TXDATA 0x10
+#define SPI_RXDATA 0x14
+#define SPI_CMD    0x18
+#define SPI_STAT0  0x1c
+#define SPI_CMD_RST  (1U << 2)
+#define SPI_CMD_ACT  (1U << 0)
+
+STATIC
+VOID
+SpiInit (
+  VOID
+  )
+{
+  MmioWrite32 (SPI3_BASE + SPI_CMD, SPI_CMD_RST);
+  gBS->Stall (50);
+  MmioWrite32 (SPI3_BASE + SPI_CMD, 0);
+  // slow clock: high/low ~ 0x0f each
+  MmioWrite32 (SPI3_BASE + SPI_CFG0, 0x0f0f0f0fU);
+  MmioWrite32 (SPI3_BASE + SPI_CFG1, 0x00000000U);
+}
+
+STATIC
+VOID
+SpiTransfer (
+  IN  UINT8  *Tx,
+  OUT UINT8  *Rx,
+  IN  UINTN  Len
+  )
+{
+  UINTN   Index;
+  UINTN   Tries;
+  UINT32  Word;
+
+  for (Index = 0; Index < Len; Index += 4) {
+    Word = 0;
+    if (Index + 3 < Len) {
+      Word = (UINT32)Tx[Index] |
+             ((UINT32)Tx[Index + 1] << 8) |
+             ((UINT32)Tx[Index + 2] << 16) |
+             ((UINT32)Tx[Index + 3] << 24);
+    } else {
+      for (Tries = 0; Tries < (Len - Index); Tries++) {
+        Word |= (UINT32)Tx[Index + Tries] << (Tries * 8);
+      }
+    }
+
+    MmioWrite32 (SPI3_BASE + SPI_TXDATA, Word);
+  }
+
+  MmioWrite32 (SPI3_BASE + SPI_CMD, SPI_CMD_ACT);
+
+  for (Tries = 0; Tries < 100000; Tries++) {
+    if ((MmioRead32 (SPI3_BASE + SPI_CMD) & SPI_CMD_ACT) == 0) {
+      break;
+    }
+
+    gBS->Stall (10);
+  }
+
+  for (Index = 0; Index < Len; Index += 4) {
+    Word = MmioRead32 (SPI3_BASE + SPI_RXDATA);
+
+    if (Index + 3 < Len) {
+      Rx[Index]     = (UINT8)(Word & 0xFF);
+      Rx[Index + 1] = (UINT8)((Word >> 8) & 0xFF);
+      Rx[Index + 2] = (UINT8)((Word >> 16) & 0xFF);
+      Rx[Index + 3] = (UINT8)((Word >> 24) & 0xFF);
+    } else {
+      for (Tries = 0; Tries < (Len - Index); Tries++) {
+        Rx[Index + Tries] = (UINT8)((Word >> (Tries * 8)) & 0xFF);
+      }
+    }
+  }
+}
+
+STATIC
+VOID
+RunTouchPage (
+  VOID
+  )
+{
+  UINT8  Tx[8];
+  UINT8  Rx[8];
+  UINTN  Index;
+  EFI_INPUT_KEY  Key;
+
+  ClearScreen ();
+  DrawTitle (L"Touch (SPI3 probe)");
+
+  SpiInit ();
+
+  for (Index = 0; Index < 8; Index++) {
+    Tx[Index] = 0;
+  }
+
+  SpiTransfer (Tx, Rx, 8);
+
+  Print (L"  SPI3 base 0x%lx\r\n", (UINT64)SPI3_BASE);
+  Print (L"  TX: ");
+  for (Index = 0; Index < 8; Index++) {
+    Print (L"%02x ", Tx[Index]);
+  }
+
+  Print (L"\r\n  RX: ");
+  for (Index = 0; Index < 8; Index++) {
+    Print (L"%02x ", Rx[Index]);
+  }
+
+  Print (L"\r\n\r\n  Any key returns to the menu.\r\n");
+  ReadKey (0, &Key);
+}
+
 STATIC
 VOID
 DrawMain (
@@ -2679,6 +2803,12 @@ UefiMain (
 
     if (mSelection == ITEM_FILES) {
       RunFilesPage ();
+      mMenuNeedsRedraw = TRUE;
+      continue;
+    }
+
+    if (mSelection == ITEM_TOUCH) {
+      RunTouchPage ();
       mMenuNeedsRedraw = TRUE;
       continue;
     }
