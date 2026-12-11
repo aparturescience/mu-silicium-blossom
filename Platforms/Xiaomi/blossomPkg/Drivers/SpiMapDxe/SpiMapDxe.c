@@ -30,10 +30,6 @@ SpiMapDxeEntry (
   }
   ArmSetMemoryAttributes (SPI3_BASE, SPI3_SIZE, ARM_MEMORY_REGION_ATTRIBUTE_DEVICE, 0);
   gDS->SetMemorySpaceAttributes (SPI3_BASE, SPI3_SIZE, EFI_MEMORY_UC);
-  // Write test
-  MmioWrite32 (SPI3_BASE, 0xDEADBEEFU);
-  // Read back and store in a volatile global (not possible, just debug)
-  DEBUG ((DEBUG_INFO, "SpiMapDxe: SPI3 CFG0 after write = %08x\n", MmioRead32 (SPI3_BASE)));
 
   Status = gDS->AddMemorySpace (EfiGcdMemoryTypeMemoryMappedIo, INFRACFG_BASE, INFRACFG_SIZE, 0xF);
   if (EFI_ERROR (Status) && Status != EFI_ALREADY_STARTED) {
