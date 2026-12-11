@@ -2496,6 +2496,10 @@ SpiInit (
   )
 {
   // Enable mainpll (SYSPLL) in APMIXEDSYS so syspll3_d2 has a source.
+  // MAINPLL CON0 at 0x1000C23C: set bit 0 (enable) and bit 23 (reset bar).
+  MmioWrite32 (0x1000C23CUL, MmioRead32 (0x1000C23CUL) | 0x00800001U);
+  gBS->Stall (100);
+  // AP_PLL_CON3 HW mode (MPLL, CCIPLL, MAINPLL).
   MmioWrite32 (0x1000C00CUL, MmioRead32 (0x1000C00CUL) & 0xFFFFFFE1U);
   gBS->Stall (50);
   MmioWrite32 (0x1000C044UL, MmioRead32 (0x1000C044UL) & 0x01041041U);
@@ -2683,6 +2687,10 @@ RunTouchPage (
          MmioRead32 (0x10000060UL),
          MmioRead32 (0x100010ACUL),
          MmioRead32 (SPI3_BASE + 0x00));
+  Print (L"\r\n  MAINPLL_CON0: %08x  AP_PLL_CON3: %08x", MmioRead32 (0x1000C23CUL), MmioRead32 (0x1000C00CUL));
+  Print (L"\r\n  PLLON0: %08x  PLLON1: %08x", MmioRead32 (0x1000C044UL), MmioRead32 (0x1000C048UL));
+  Print (L"\r\n  CLKCFG_UPD: %08x  TOPCKGEN_00: %08x  TOPCKGEN_60: %08x", MmioRead32 (0x10000004UL), MmioRead32 (0x10000000UL), MmioRead32 (0x10000060UL));
+  Print (L"\r\n  SPI_COMMON_00: %08x  RESET_30: %08x  RESET_34: %08x", MmioRead32 (0x14002000UL), MmioRead32 (0x10001030UL), MmioRead32 (0x10001034UL));
 
   Print (L"\r\n\r\n  Any key returns to the menu.\r\n");
   ReadKey (0, &Key);

@@ -45,5 +45,13 @@ SpiMapDxeEntry (
   ArmSetMemoryAttributes (TOPCKGEN_BASE, TOPCKGEN_SIZE, ARM_MEMORY_REGION_ATTRIBUTE_DEVICE, 0);
   gDS->SetMemorySpaceAttributes (TOPCKGEN_BASE, TOPCKGEN_SIZE, EFI_MEMORY_UC);
 
+  // Map spi_common block (0x14002000).
+  Status = gDS->AddMemorySpace (EfiGcdMemoryTypeMemoryMappedIo, 0x14002000UL, 0x1000, 0xF);
+  if (EFI_ERROR (Status) && Status != EFI_ALREADY_STARTED) {
+    DEBUG ((DEBUG_ERROR, "SpiMapDxe: AddMemorySpace spi_common failed %r\n", Status));
+  }
+  ArmSetMemoryAttributes (0x14002000UL, 0x1000, ARM_MEMORY_REGION_ATTRIBUTE_DEVICE, 0);
+  gDS->SetMemorySpaceAttributes (0x14002000UL, 0x1000, EFI_MEMORY_UC);
+
   return EFI_SUCCESS;
 }
