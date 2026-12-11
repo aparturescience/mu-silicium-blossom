@@ -2495,6 +2495,34 @@ SpiInit (
   VOID
   )
 {
+  UINTN  Pin;
+
+  // Configure SPI3 pins (GPIO 21-24) to SPI3 function (mode 1).
+  for (Pin = 21; Pin <= 24; Pin++) {
+    UINT32  ModeReg = MT6765_GPIO_BASE + MTK_GPIO_MODE + (Pin / 8) * 0x10;
+    UINT32  Shift   = (Pin % 8) * 4;
+    UINT32  Val     = MmioRead32 (ModeReg);
+    Val &= ~(0xFU << Shift);
+    Val |= (1U << Shift);
+    MmioWrite32 (ModeReg, Val);
+  }
+  gBS->Stall (10);
+
+  // Reset Novatek touch controller via GPIO 87.
+  {
+    UINTN  RstPin  = 87;
+    UINTN  Group   = RstPin / 32;
+    UINT32 Bit     = 1U << (RstPin % 32);
+    MmioWrite32 (MT6765_GPIO_BASE + MTK_GPIO_DIR + Group * 0x10,
+                 MmioRead32 (MT6765_GPIO_BASE + MTK_GPIO_DIR + Group * 0x10) | Bit);
+    MmioWrite32 (MT6765_GPIO_BASE + 0x100 + Group * 0x10,
+                 MmioRead32 (MT6765_GPIO_BASE + 0x100 + Group * 0x10) & ~Bit);
+    gBS->Stall (20000);
+    MmioWrite32 (MT6765_GPIO_BASE + 0x100 + Group * 0x10,
+                 MmioRead32 (MT6765_GPIO_BASE + 0x100 + Group * 0x10) | Bit);
+    gBS->Stall (100000);
+  }
+
   // Power on mainpll (SYSPLL) per mtk_pll_prepare: power register 0x1000C248.
   // 1) set PWR_ON (bit 0), 2) clear ISO (bit 1), 3) enable (bit 0 of CON0),
   // 4) wait, 5) set reset bar (bit 23 of CON0).
@@ -2548,6 +2576,10 @@ SpiInit (
   MmioWrite32 (SPI3_BASE + SPI_CFG0, 0x0f0f0f0fU);
   gBS->Stall (10);
   MmioWrite32 (SPI3_BASE + SPI_CFG1, 0x00000002U);
+  gBS->Stall (10);
+  MmioWrite32 (SPI3_BASE + 0x24, 0x00000000U);
+  gBS->Stall (10);
+  MmioWrite32 (SPI3_BASE + 0x28, 0x001f001fU);
   gBS->Stall (10);
 }
 
@@ -2679,6 +2711,11 @@ RunTouchPage (
   {
     EFI_STATUS ast = ArmSetMemoryAttributes (SPI3_BASE, 0x1000, ARM_MEMORY_REGION_ATTRIBUTE_DEVICE, 0);
     Print (L"\r\n  ArmSetMemoryAttr SPI3: %r", ast);
+    Print (L"\r\n  GPIO21 mode=%d 22 mode=%d 23 mode=%d 24 mode=%d",
+           GpioMode (21), GpioMode (22), GpioMode (23), GpioMode (24));
+    Print (L"\r\n  PAD_SEL: %08x  CFG2: %08x",
+           MmioRead32 (SPI3_BASE + 0x24),
+           MmioRead32 (SPI3_BASE + 0x28));
   }
   Print (L"  CFG1: %08x  TX_SRC: %08x  RX_DST: %08x",
          MmioRead32 (SPI3_BASE + 0x04),
