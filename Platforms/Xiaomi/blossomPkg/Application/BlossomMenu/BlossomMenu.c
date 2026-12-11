@@ -23,6 +23,7 @@
 #include <Library/BaseMemoryLib.h>
 #include <Library/IoLib.h>
 #include <Library/ArmLib.h>
+#include <Library/ArmMmuLib.h>
 #include <Library/CacheMaintenanceLib.h>
 #include <Library/MemoryAllocationLib.h>
 #include <Library/PrintLib.h>
@@ -2644,6 +2645,10 @@ RunTouchPage (
       }
     }
     if (!found) Print (L"  SPI3 NOT in memory map");
+  }
+  {
+    EFI_STATUS ast = ArmSetMemoryAttributes (SPI3_BASE, 0x1000, ARM_MEMORY_REGION_ATTRIBUTE_DEVICE, 0);
+    Print (L"\r\n  ArmSetMemoryAttr SPI3: %r", ast);
   }
   MmioWrite32 (SPI3_BASE + 0x00, 0x12345678U);
   gBS->Stall (10);
