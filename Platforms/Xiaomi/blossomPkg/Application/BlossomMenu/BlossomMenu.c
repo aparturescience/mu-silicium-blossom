@@ -2526,12 +2526,14 @@ SpiInit (
   MmioWrite32 (0x10000004UL, (1U << 11));
   gBS->Stall (50);
 
-  // Enable the SPI3 infracfg CG (bit 10): set register 0xA4.
-  MmioWrite32 (0x100010A4UL, (1U << 10));
+  // Enable the SPI3 infracfg CG (bit 10). MT6765 infracfg gates use
+  // mtk_clk_gate_ops_setclr: enable = write bit to CLR reg (0xA8),
+  // status bit (0xAC) == 0 means enabled. Writing SET (0xA4) disables.
+  MmioWrite32 (0x100010A8UL, (1U << 10));
   gBS->Stall (100);
-  // If not set, try clear register 0xA8 (in case polarity is inverted).
-  if (!(MmioRead32 (0x100010ACUL) & (1U << 10))) {
-    MmioWrite32 (0x100010A8UL, (1U << 10));
+  // Fallback: if still disabled (status bit set), try SET register.
+  if (MmioRead32 (0x100010ACUL) & (1U << 10)) {
+    MmioWrite32 (0x100010A4UL, (1U << 10));
     gBS->Stall (100);
   }
   MmioWrite32 (SPI3_BASE + SPI_CMD, SPI_CMD_RST);
