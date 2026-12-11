@@ -1,0 +1,31 @@
+From 23f47c66ce41314e15dc2bc3089d3f3319270e21 Mon Sep 17 00:00:00 2001
+From: aperturescience <aperturescience@local>
+Date: Thu, 10 Dec 2026 22:34:42 +0100
+Subject: [PATCH] SimpleTextInOutSerial: clear the screen on ClearScreen
+
+ClearScreen only moved the cursor, so framebuffer consoles never cleared
+and redraws piled up. Send ESC[2J ESC[H through SerialPortWrite.
+
+Generated with Codebuff
+Co-Authored-By: Codebuff <noreply@codebuff.com>
+---
+ EmbeddedPkg/SimpleTextInOutSerial/SimpleTextInOut.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/EmbeddedPkg/SimpleTextInOutSerial/SimpleTextInOut.c b/EmbeddedPkg/SimpleTextInOutSerial/SimpleTextInOut.c
+index 9d6d103af8..2863ce96ce 100644
+--- a/EmbeddedPkg/SimpleTextInOutSerial/SimpleTextInOut.c
++++ b/EmbeddedPkg/SimpleTextInOutSerial/SimpleTextInOut.c
+@@ -647,7 +647,9 @@ ClearScreen (
+   )
+ {
+   EFI_STATUS  Status;
++  CHAR8       ClearString[] = { 0x1B, [, 2, J, 0x1B, [, H, 0 };
+ 
++  SerialPortWrite ((UINT8 *)ClearString, sizeof (ClearString) - 1);
+   Status = This->SetCursorPosition (This, 0, 0);
+   return Status;
+ }
+-- 
+2.53.0
+
