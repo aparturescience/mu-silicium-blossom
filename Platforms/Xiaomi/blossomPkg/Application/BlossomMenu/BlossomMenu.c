@@ -2498,7 +2498,7 @@ SpiInit (
   MmioWrite32 (0x10000068UL, (1U << 31));
   gBS->Stall (50);
   // Enable the SPI3 infracfg CG (bit 10).
-  MmioWrite32 (0x1020E0A4UL, (1U << 10));
+  MmioWrite32 (0x100010A4UL, (1U << 10));
   gBS->Stall (100);
   MmioWrite32 (SPI3_BASE + SPI_CMD, SPI_CMD_RST);
   gBS->Stall (50);
@@ -2619,7 +2619,7 @@ RunTouchPage (
          MmioRead32 (SPI3_BASE + 0x1c));
   Print (L"\r\n  CLKCFG2: %08x  IFRSTAT: %08x  CFG0: %08x",
          MmioRead32 (0x10000060UL),
-         MmioRead32 (0x1020E0ACUL),
+         MmioRead32 (0x100010ACUL),
          MmioRead32 (SPI3_BASE + 0x00));
 
   Print (L"\r\n\r\n  Any key returns to the menu.\r\n");
