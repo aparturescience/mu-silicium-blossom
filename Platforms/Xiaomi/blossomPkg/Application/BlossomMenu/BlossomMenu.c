@@ -2598,6 +2598,9 @@ RunTouchPage (
   for (Index = 0; Index < 8; Index++) {
     Print (L"%02x ", Rx[Index]);
   }
+  Print (L"\r\n  CMD: %08x  STAT0: %08x",
+         MmioRead32 (SPI3_BASE + 0x18),
+         MmioRead32 (SPI3_BASE + 0x1c));
 
   Print (L"\r\n\r\n  Any key returns to the menu.\r\n");
   ReadKey (0, &Key);
