@@ -396,6 +396,18 @@ CountHandles (
 
 STATIC
 UINT64
+PsciVersion (
+  VOID
+  )
+{
+  register UINT64  Fn asm("x0") = 0x84000000ULL;
+
+  __asm__ volatile ("smc #0" : "+r"(Fn));
+  return Fn;
+}
+
+STATIC
+UINT64
 MeasureCpuHz (
   VOID
   )
@@ -460,8 +472,18 @@ DrawSystemPage (
       Print (L"  CPU clock    : cycle counter disabled by EL3/EL2\r\n");
     }
   }
-  Print (L"  Cores started: 1 of 8 (PcdCoreCount 1; no MP/PSCI in this build)\r\n");
+  Print (L"  Cores started: 1 of 8 (PcdCoreCount 8; MP via ACPI MADT)\r\n");
   Print (L"  CPU speed set by: bootloader (firmware sets none)\r\n");
+  {
+    UINT64  Ver;
+
+    Ver = PsciVersion ();
+    if (Ver == 0xFFFFFFFFFFFFFFFFULL) {
+      Print (L"  PSCI         : not supported\r\n");
+    } else {
+      Print (L"  PSCI         : v%u.%u\r\n", (UINT32)((Ver >> 16) & 0xFFFFU), (UINT32)(Ver & 0xFFFFU));
+    }
+  }
   Print (L"  Usable RAM   : %lu MiB in %u map entries\r\n", Usable / (1024ULL * 1024ULL), (UINT32)Descriptors);
   Print (L"  Block IO     : %u devices\r\n", (UINT32)CountHandles (&gEfiBlockIoProtocolGuid));
   Print (L"  Images       : %u loaded\r\n", (UINT32)CountHandles (&gEfiLoadedImageProtocolGuid));
