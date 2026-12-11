@@ -6,6 +6,12 @@
 
 This Project focuses on Making ARM-Based Devices Boot Operating Systems like Windows or Linux using Custom UEFI Firmware.
 
+## Blossom (Xiaomi Redmi 9A, MT6765)
+
+This fork keeps one maintained platform: `Platforms/Xiaomi/blossomPkg`.
+See [Platforms/Xiaomi/blossomPkg/README.md](Platforms/Xiaomi/blossomPkg/README.md)
+for what works, what does not, and how to build.
+
 ## Resources
 
 - [Status](Status.md)

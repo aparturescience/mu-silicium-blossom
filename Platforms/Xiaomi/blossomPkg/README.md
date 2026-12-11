@@ -4,9 +4,18 @@ Mu-Silicium platform for the Redmi 9A family, laid out like `lancelotPkg`.
 
 ## Build
 
+Start from a fresh clone. The submodules are needed. The build applies the
+Mu_Basecore patches from `Resources/MuPatches` automatically.
+
 ```sh
+git clone --recursive https://github.com/aparturescience/mu-silicium-blossom.git
+cd mu-silicium-blossom
+./setup_env.sh -p apt
 python3 build_uefi.py -d blossom -r DEBUG
 ```
+
+`Resources/MuPatches/Clear-Screen.patch` carries the ClearScreen fix, so the
+tree builds against the public `microsoft/mu_basecore` commit.
 
 Outputs:
 

@@ -8,7 +8,7 @@
 To Compile this UEFI Project in the first Place, You have to Download the Source Code. <br>
 You can do this by using the `git` Command:
 ```
-git clone https://github.com/Project-Silicium/Mu-Silicium.git --recursive
+git clone https://github.com/aparturescience/mu-silicium-blossom.git --recursive
 ```
 The entire Source is about ~5GB in Size, so the Download Time depends on your Internet Speed and Storage Speed.
 At the End you should see a new Folder called `Mu-Silicium`.
