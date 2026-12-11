@@ -117,12 +117,14 @@
 #define MT6357_HOMEKEY_DEB  BIT3
 
 //
-// 20 ms polling, so 50 polls is the one second "hold" threshold.
+// 10 ms polling, so 100 polls is the one second "hold" threshold. Two samples
+// debounce a key in 20 ms and one poll of coalescing still drops a key that
+// both the keypad and the PMIC report, without a noticeable delay.
 //
-#define KEY_POLL_PERIOD_100NS  (20U * 10000U)
-#define KEY_HOLD_POLLS         50U
-#define KEY_DEBOUNCE_SAMPLES   3U
-#define KEY_COALESCE_POLLS     5U
+#define KEY_POLL_PERIOD_100NS  (10U * 10000U)
+#define KEY_HOLD_POLLS         100U
+#define KEY_DEBOUNCE_SAMPLES   2U
+#define KEY_COALESCE_POLLS     1U
 #define KEY_NONE               KPD_KEY_COUNT
 
 #define KEY_QUEUE_SIZE  16U

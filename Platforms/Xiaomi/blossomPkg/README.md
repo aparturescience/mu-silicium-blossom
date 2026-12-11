@@ -68,10 +68,10 @@ the firmware there before it jumps to it.
   the status check fails. On device SDC_CFG then reads 0x070A0000, so bits
   16-17 (bus width) are 2, and block 0 still reads with MBR 55 aa.
 - **Keys work on device.** Volume up/down move the selection and the power key
-  selects an item.
+  selects an item. The driver polls every 10 ms, accepts a key after two
+  samples and drops a duplicate across one poll, so a press moves the menu
+  without the delay that the old 20 ms / three sample / five poll window had.
 - **No shell in this build.** The menu has no exit-to-shell item.
-- **Console top offset raised to 48 px; not yet verified on device.**
-- **Framebuffer newline scrolling at the bottom is reverted; not yet verified.**
 - **BlossomMenu.uni STR_MODULE_ABSTRACT not picked up (cosmetic).**
 
 ## Status
@@ -79,7 +79,7 @@ the firmware there before it jumps to it.
 The image boots on the phone. The panel shows the console and the boot logo.
 The Blossom test menu is the platform boot option, so BDS opens it instead of
 shutting down. The redraw-under bug is fixed: ClearScreen now clears the
-framebuffer. The latest image md5 is 87e0ba64868c848485c20a553fe2cd1f.
+framebuffer. The latest image md5 is b7011cc5daa831eb0af729e7c9ec738f.
 Device self-test reports 11 passed, 0 failed.
 
 Working (device-proven or reported):
@@ -90,7 +90,5 @@ Working (device-proven or reported):
 - eMMC block reads: block 0 returns the MBR signature 55 aa.
 - 8-line eMMC bus: SDC_CFG bus width field reads 2.
 - Console top offset 48 px: the first text line is clear of the camera hole.
-
-Not yet confirmed on device:
-- Scrolling at the last text line. The console now scrolls the text area up
-  by one row instead of clearing the whole screen, but this is not tested.
+- Console scrolling at the last text line: the text moves up one row and still
+  starts below the camera hole.
