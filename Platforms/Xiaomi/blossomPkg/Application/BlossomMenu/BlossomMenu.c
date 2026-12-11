@@ -2507,13 +2507,17 @@ SpiInit (
   }
   MmioWrite32 (SPI3_BASE + SPI_CMD, SPI_CMD_RST);
   gBS->Stall (50);
+  MmioWrite32 (SPI3_BASE + SPI_CMD, 0);
+  gBS->Stall (50);
   // Configure CMD register (MSB first, finish/pause IE); keep these bits.
   MmioWrite32 (SPI3_BASE + SPI_CMD,
                (1U << 16) | (1U << 17) | (1U << 12) | (1U << 13));
   gBS->Stall (50);
   // slow clock: high/low ~ 0x0f each
   MmioWrite32 (SPI3_BASE + SPI_CFG0, 0x0f0f0f0fU);
+  gBS->Stall (10);
   MmioWrite32 (SPI3_BASE + SPI_CFG1, 0x00000002U);
+  gBS->Stall (10);
 }
 
 STATIC
