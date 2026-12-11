@@ -126,6 +126,7 @@ STATIC CONST CHAR16  *mItems[] = {
   L"Interrupts",
   L"XNU boot",
   L"Handoff test",
+  L"SPI Test",
   L"Reboot"
 };
 
@@ -142,7 +143,8 @@ STATIC CONST CHAR16  *mItems[] = {
 #define ITEM_SELFTEST  5
 #define ITEM_XNU       7
 #define ITEM_HANDOFF   8
-#define ITEM_REBOOT    9
+#define ITEM_SPITEST   9
+#define ITEM_REBOOT    10
 
 STATIC
 UINT32
@@ -2762,6 +2764,102 @@ RunTouchPage (
 
 STATIC
 VOID
+RunSpiTestPage (
+  VOID
+  )
+{
+  UINT8  Tx[8];
+  UINT8  Rx[8];
+  UINTN  Index;
+  UINTN  T;
+  UINT8  First[8];
+  BOOLEAN  AllSame;
+  BOOLEAN  AnyZero;
+  EFI_INPUT_KEY  Key;
+
+  ClearScreen ();
+  DrawTitle (L"SPI Test (temporary)");
+
+  SpiInit ();
+
+  Print (L"  Test 1: repeatability (5 reads of Novatek trim ID)\r\n");
+
+  AllSame = TRUE;
+  AnyZero = FALSE;
+  for (T = 0; T < 5; T++) {
+    Tx[0] = 0xFF; Tx[1] = 0x03; Tx[2] = 0xEC;
+    SpiTransfer (Tx, Rx, 3);
+
+    Tx[0] = 0x4E;
+    for (Index = 1; Index < 8; Index++) Tx[Index] = 0x00;
+    SpiTransfer (Tx, Rx, 8);
+
+    Print (L"    read %d: ", (int)T + 1);
+    for (Index = 0; Index < 8; Index++) Print (L"%02x ", Rx[Index]);
+    Print (L"  STAT0=%08x\r\n", MmioRead32 (SPI3_BASE + SPI_STAT0));
+
+    if (T == 0) {
+      for (Index = 0; Index < 8; Index++) First[Index] = Rx[Index];
+    } else {
+      for (Index = 0; Index < 8; Index++) {
+        if (Rx[Index] != First[Index]) AllSame = FALSE;
+      }
+    }
+    {
+      BOOLEAN  ThisZero = TRUE;
+      for (Index = 0; Index < 8; Index++) if (Rx[Index] != 0) ThisZero = FALSE;
+      if (ThisZero) AnyZero = TRUE;
+    }
+  }
+
+  if (AnyZero) {
+    Print (L"  Test 1: FAIL (at least one all-zero read)\r\n");
+  } else if (!AllSame) {
+    Print (L"  Test 1: FAIL (reads differ between transfers)\r\n");
+  } else {
+    Print (L"  Test 1: PASS (5 identical non-zero reads)\r\n");
+  }
+
+  Print (L"\r\n  Test 2: CS held (page-sel + read in one transfer)\r\n");
+  {
+    UINT8  Cx[11];
+    UINT8  Cr[11];
+    UINTN  I;
+    for (I = 0; I < 11; I++) Cx[I] = 0x00;
+    Cx[0] = 0xFF; Cx[1] = 0x03; Cx[2] = 0xEC;
+    Cx[3] = 0x4E;
+    SpiTransfer (Cx, Cr, 11);
+    Print (L"    RX: ");
+    for (I = 0; I < 11; I++) Print (L"%02x ", Cr[I]);
+    Print (L"\r\n");
+    {
+      BOOLEAN  Differs = FALSE;
+      for (I = 0; I < 8; I++) if (Cr[I + 3] != First[I]) Differs = TRUE;
+      if (Differs) Print (L"    CS-hold read differs from normal read (CS toggle matters)\r\n");
+      else Print (L"    CS-hold read equals normal read (unexpected)\r\n");
+    }
+  }
+
+  Print (L"\r\n  Test 3: SPI register readback\r\n");
+  MmioWrite32 (SPI3_BASE + SPI_CFG0, 0x12345678U);
+  gBS->Stall (10);
+  Print (L"    write CFG0=12345678 readback=%08x  %s\r\n",
+         MmioRead32 (SPI3_BASE + SPI_CFG0),
+         (MmioRead32 (SPI3_BASE + SPI_CFG0) == 0x12345678U) ? L"PASS" : L"FAIL");
+  MmioWrite32 (SPI3_BASE + SPI_CFG0, 0x0f0f0f0fU);
+  gBS->Stall (10);
+
+  Print (L"\r\n  Test 4: GPIO mode check (SPI3 pins)\r\n");
+  Print (L"    GPIO21=%d 22=%d 23=%d 24=%d (expect 1)\r\n",
+         GpioMode (21), GpioMode (22), GpioMode (23), GpioMode (24));
+  Print (L"    IFRSTAT=%08x (expect 0)\r\n", MmioRead32 (0x100010ACUL));
+
+  Print (L"\r\n  Any key returns to the menu.\r\n");
+  ReadKey (0, &Key);
+}
+
+STATIC
+VOID
 DrawMain (
   VOID
   )
@@ -2976,6 +3074,12 @@ UefiMain (
 
     if (mSelection == ITEM_TOUCH) {
       RunTouchPage ();
+      mMenuNeedsRedraw = TRUE;
+      continue;
+    }
+
+    if (mSelection == ITEM_SPITEST) {
+      RunSpiTestPage ();
       mMenuNeedsRedraw = TRUE;
       continue;
     }
