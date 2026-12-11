@@ -2623,6 +2623,10 @@ RunTouchPage (
   Print (L"\r\n  CMD: %08x  STAT0: %08x",
          MmioRead32 (SPI3_BASE + 0x18),
          MmioRead32 (SPI3_BASE + 0x1c));
+  MmioWrite32 (SPI3_BASE + 0x00, 0x12345678U);
+  gBS->Stall (10);
+  Print (L"\r\n  write-test CFG0: %08x",
+         MmioRead32 (SPI3_BASE + 0x00));
   Print (L"\r\n  CLKCFG2: %08x  IFRSTAT: %08x  CFG0: %08x",
          MmioRead32 (0x10000060UL),
          MmioRead32 (0x100010ACUL),
