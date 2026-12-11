@@ -2595,6 +2595,18 @@ SpiTransfer (
   UINTN   Tries;
   UINT32  Word;
 
+  // Assert CS: reset controller, then clear PAUSE_EN (bit 4) => CS asserted.
+  MmioWrite32 (SPI3_BASE + SPI_CMD, MmioRead32 (SPI3_BASE + SPI_CMD) | (1U << 2));
+  gBS->Stall (10);
+  MmioWrite32 (SPI3_BASE + SPI_CMD, MmioRead32 (SPI3_BASE + SPI_CMD) & ~(1U << 2));
+  gBS->Stall (10);
+  MmioWrite32 (SPI3_BASE + SPI_CMD, 0x00033000U);  // PAUSE_EN (bit4) cleared
+  gBS->Stall (10);
+  MmioWrite32 (SPI3_BASE + 0x24, 0x00000000U);     // PAD_SEL
+  gBS->Stall (10);
+  MmioWrite32 (SPI3_BASE + 0x28, 0x001f001fU);     // CFG2 slow clock
+  gBS->Stall (10);
+
   for (Index = 0; Index < Len; Index += 4) {
     Word = 0;
     if (Index + 3 < Len) {
@@ -2626,6 +2638,7 @@ SpiTransfer (
 
     gBS->Stall (10);
   }
+  gBS->Stall (1000);
 
   for (Index = 0; Index < Len; Index += 4) {
     Word = MmioRead32 (SPI3_BASE + SPI_RXDATA);
@@ -2641,6 +2654,10 @@ SpiTransfer (
       }
     }
   }
+
+  // Deassert CS: set PAUSE_EN (bit 4).
+  MmioWrite32 (SPI3_BASE + SPI_CMD, MmioRead32 (SPI3_BASE + SPI_CMD) | (1U << 4));
+  gBS->Stall (100);
 }
 
 STATIC
@@ -2668,6 +2685,7 @@ RunTouchPage (
   for (Index = 0; Index < 3; Index++) {
     Print (L"%02x ", Rx[Index]);
   }
+  Print (L"  STAT0: %08x", MmioRead32 (SPI3_BASE + 0x1c));
 
   Tx[0] = 0x4E;
   for (Index = 1; Index < 8; Index++) {
