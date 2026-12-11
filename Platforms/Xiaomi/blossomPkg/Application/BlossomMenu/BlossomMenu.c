@@ -2499,7 +2499,7 @@ SpiInit (
   MmioWrite32 (SPI3_BASE + SPI_CMD, 0);
   // slow clock: high/low ~ 0x0f each
   MmioWrite32 (SPI3_BASE + SPI_CFG0, 0x0f0f0f0fU);
-  MmioWrite32 (SPI3_BASE + SPI_CFG1, 0x00000000U);
+  MmioWrite32 (SPI3_BASE + SPI_CFG1, 0x00000002U);
 }
 
 STATIC
@@ -2530,6 +2530,8 @@ SpiTransfer (
     MmioWrite32 (SPI3_BASE + SPI_TXDATA, Word);
   }
 
+  MmioWrite32 (SPI3_BASE + SPI_CFG1,
+               (UINT32)((Len - 1) << 16) | 0x00000002U);
   MmioWrite32 (SPI3_BASE + SPI_CMD, SPI_CMD_ACT);
 
   for (Tries = 0; Tries < 100000; Tries++) {
