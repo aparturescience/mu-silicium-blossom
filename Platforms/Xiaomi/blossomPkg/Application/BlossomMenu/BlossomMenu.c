@@ -2574,19 +2574,27 @@ RunTouchPage (
 
   SpiInit ();
 
-  for (Index = 0; Index < 8; Index++) {
-    Tx[Index] = 0;
-  }
-
-  SpiTransfer (Tx, Rx, 8);
+  // Novatek NT36xxx trim-ID sequence: page select then read.
+  Tx[0] = 0xFF; Tx[1] = 0x03; Tx[2] = 0xEC;
+  SpiTransfer (Tx, Rx, 3);
 
   Print (L"  SPI3 base 0x%lx\r\n", (UINT64)SPI3_BASE);
-  Print (L"  TX: ");
+  Print (L"  page-sel TX: FF 03 EC  RX: ");
+  for (Index = 0; Index < 3; Index++) {
+    Print (L"%02x ", Rx[Index]);
+  }
+
+  Tx[0] = 0x4E;
+  for (Index = 1; Index < 8; Index++) {
+    Tx[Index] = 0x00;
+  }
+  SpiTransfer (Tx, Rx, 8);
+
+  Print (L"\r\n  read TX: ");
   for (Index = 0; Index < 8; Index++) {
     Print (L"%02x ", Tx[Index]);
   }
-
-  Print (L"\r\n  RX: ");
+  Print (L"\r\n  read RX: ");
   for (Index = 0; Index < 8; Index++) {
     Print (L"%02x ", Rx[Index]);
   }
