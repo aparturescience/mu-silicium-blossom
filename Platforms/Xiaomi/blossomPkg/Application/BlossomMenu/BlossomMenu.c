@@ -2494,6 +2494,9 @@ SpiInit (
   VOID
   )
 {
+  // Enable the SPI3 clock gate (infracfg CG, bit 10).
+  MmioWrite32 (0x1020E0A4UL, (1U << 10));
+  gBS->Stall (100);
   MmioWrite32 (SPI3_BASE + SPI_CMD, SPI_CMD_RST);
   gBS->Stall (50);
   MmioWrite32 (SPI3_BASE + SPI_CMD, 0);
