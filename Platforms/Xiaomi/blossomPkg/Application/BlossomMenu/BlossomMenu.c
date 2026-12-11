@@ -2781,6 +2781,7 @@ RunSpiTestPage (
   DrawTitle (L"SPI Test (temporary)");
 
   SpiInit ();
+  gBS->Stall (500000);
 
   Print (L"  Test 1: repeatability (5 reads of Novatek trim ID)\r\n");
 
@@ -2789,6 +2790,7 @@ RunSpiTestPage (
   for (T = 0; T < 5; T++) {
     Tx[0] = 0xFF; Tx[1] = 0x03; Tx[2] = 0xEC;
     SpiTransfer (Tx, Rx, 3);
+    gBS->Stall (20000);
 
     Tx[0] = 0x4E;
     for (Index = 1; Index < 8; Index++) Tx[Index] = 0x00;
