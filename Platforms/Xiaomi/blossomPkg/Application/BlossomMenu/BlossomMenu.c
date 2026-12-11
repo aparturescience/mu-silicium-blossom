@@ -100,7 +100,6 @@ STATIC EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *mConOut;
 STATIC BLOSSOM_KEY_PROTOCOL             *mKeyDrv;
 STATIC UINTN                            mSelection;
 STATIC BOOLEAN                          mMenuNeedsRedraw;
-STATIC UINT64                           mLastNavTick;
 
 STATIC EFI_EVENT  mTickEvent;
 STATIC UINT64     mTickCount;
@@ -118,6 +117,7 @@ STATIC BOOLEAN        mHaveLastKey;
 
 STATIC CONST CHAR16  *mItems[] = {
   L"System",
+  L"Files",
   L"Storage",
   L"Keys / GPIO",
   L"Self Test",
@@ -133,9 +133,13 @@ STATIC CONST CHAR16  *mItems[] = {
 // Item indexes, in the same order as mItems[]. This build has no shell, so the
 // menu has no exit item: every selection opens a page or reboots the phone.
 //
-#define ITEM_XNU       5
-#define ITEM_HANDOFF   6
-#define ITEM_REBOOT    7
+#define ITEM_FILES     1
+#define ITEM_STORAGE   2
+#define ITEM_KEYS      3
+#define ITEM_SELFTEST  4
+#define ITEM_XNU       6
+#define ITEM_HANDOFF   7
+#define ITEM_REBOOT    8
 
 STATIC
 UINT32
@@ -391,6 +395,31 @@ CountHandles (
 }
 
 STATIC
+UINT64
+MeasureCpuHz (
+  VOID
+  )
+{
+  UINT64  Start;
+  UINT64  End;
+  UINT64  Enable = (1ULL << 31);
+
+  __asm__ volatile ("msr PMCNTENSET_EL0, %0" :: "r"(Enable));
+  __asm__ volatile ("msr PMCR_EL0, %0" :: "r"(1ULL));
+  __asm__ volatile ("isb");
+
+  __asm__ volatile ("mrs %0, PMCCNTR_EL0" : "=r"(Start));
+  gBS->Stall (100000);
+  __asm__ volatile ("mrs %0, PMCCNTR_EL0" : "=r"(End));
+
+  if (End <= Start) {
+    return 0;
+  }
+
+  return (End - Start) * 10ULL;
+}
+
+STATIC
 VOID
 DrawSystemPage (
   VOID
@@ -421,6 +450,18 @@ DrawSystemPage (
   }
 
   Print (L"  Timer        : %lu Hz system counter\r\n", Frequency);
+  {
+    UINT64  CpuHz;
+
+    CpuHz = MeasureCpuHz ();
+    if (CpuHz != 0) {
+      Print (L"  CPU clock    : %lu.%lu GHz measured (PMCCNTR)\r\n", CpuHz / 1000000000ULL, (CpuHz / 10000000ULL) % 100ULL);
+    } else {
+      Print (L"  CPU clock    : cycle counter disabled by EL3/EL2\r\n");
+    }
+  }
+  Print (L"  Cores started: 1 of 8 (PcdCoreCount 1; no MP/PSCI in this build)\r\n");
+  Print (L"  CPU speed set by: bootloader (firmware sets none)\r\n");
   Print (L"  Usable RAM   : %lu MiB in %u map entries\r\n", Usable / (1024ULL * 1024ULL), (UINT32)Descriptors);
   Print (L"  Block IO     : %u devices\r\n", (UINT32)CountHandles (&gEfiBlockIoProtocolGuid));
   Print (L"  Images       : %u loaded\r\n", (UINT32)CountHandles (&gEfiLoadedImageProtocolGuid));
@@ -1530,13 +1571,13 @@ DrawPage (
     case 0:
       DrawSystemPage ();
       break;
-    case 1:
+    case ITEM_STORAGE:
       DrawStoragePage ();
       break;
-    case 2:
+    case ITEM_KEYS:
       DrawKeysPage ();
       break;
-    case 3:
+    case ITEM_SELFTEST:
       DrawSelfTestPage ();
       break;
     default:
@@ -1559,7 +1600,7 @@ RunPage (
   EFI_INPUT_KEY  Key;
   BOOLEAN        Live;
 
-  Live = (Index == 2);
+  Live = (Index == ITEM_KEYS);
 
   for (;;) {
     DrawPage (Index);
@@ -1941,6 +1982,471 @@ RunHandoffTest (
   CpuDeadLoop ();
 }
 
+//
+// File browser. Read only: it lists the FAT volumes the storage stack made and
+// walks folders. Volume up/down (or a power tap) move, hold power opens a
+// folder or shows the first bytes of a file, and the [ menu ] row leaves.
+//
+// A UEFI directory keeps its own read position, so every listing rewinds it
+// with SetPosition before the first GetInfo call.
+//
+#define FILES_MAX_ENTRIES  200U
+#define FILES_NAME_MAX     96U
+#define FILES_MAX_DEPTH    8U
+#define FILES_ROWS         14U
+#define FILES_PREVIEW_BYTES  128U
+
+typedef struct {
+  CHAR16   Name[FILES_NAME_MAX];
+  UINT64   Size;
+  BOOLEAN  Directory;
+} FILE_ENTRY;
+
+STATIC FILE_ENTRY         mFileEntries[FILES_MAX_ENTRIES];
+STATIC UINTN              mFileCount;
+STATIC UINTN              mFileSelection;
+STATIC UINTN              mFileTop;
+STATIC EFI_FILE_PROTOCOL  *mFileRoot;
+STATIC EFI_FILE_PROTOCOL  *mFileDir[FILES_MAX_DEPTH];
+STATIC UINTN              mFileDepth;
+
+STATIC
+BOOLEAN
+FileNameIs (
+  IN CONST CHAR16  *Name,
+  IN CONST CHAR16  *Text
+  )
+{
+  UINTN  Index;
+
+  for (Index = 0; ; Index++) {
+    if (Name[Index] != Text[Index]) {
+      return FALSE;
+    }
+    if (Text[Index] == 0) {
+      return TRUE;
+    }
+  }
+}
+
+STATIC
+VOID
+FileCopyName (
+  IN OUT CHAR16        *Dest,
+  IN     CONST CHAR16  *Src
+  )
+{
+  UINTN  Index;
+
+  for (Index = 0; (Index < FILES_NAME_MAX - 1) && (Src[Index] != 0); Index++) {
+    Dest[Index] = Src[Index];
+  }
+
+  Dest[Index] = 0;
+}
+
+STATIC
+EFI_FILE_PROTOCOL *
+FileCurrentDir (
+  VOID
+  )
+{
+  if (mFileDepth == 0) {
+    return mFileRoot;
+  }
+
+  return mFileDir[mFileDepth - 1];
+}
+
+STATIC
+VOID
+FileCloseAll (
+  VOID
+  )
+{
+  while (mFileDepth > 0) {
+    mFileDepth--;
+    mFileDir[mFileDepth]->Close (mFileDir[mFileDepth]);
+    mFileDir[mFileDepth] = NULL;
+  }
+
+  if (mFileRoot != NULL) {
+    mFileRoot->Close (mFileRoot);
+    mFileRoot = NULL;
+  }
+}
+
+/** Open the first volume that has a FAT file system. */
+STATIC
+EFI_STATUS
+FileSystemOpen (
+  VOID
+  )
+{
+  EFI_STATUS                       Status;
+  EFI_HANDLE                       *Handles;
+  UINTN                            Count;
+  UINTN                            Index;
+  EFI_SIMPLE_FILE_SYSTEM_PROTOCOL  *Fs;
+
+  mFileRoot = NULL;
+  Handles   = NULL;
+  Status    = gBS->LocateHandleBuffer (
+                     ByProtocol,
+                     &gEfiSimpleFileSystemProtocolGuid,
+                     NULL,
+                     &Count,
+                     &Handles
+                     );
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  for (Index = 0; Index < Count; Index++) {
+    Status = gBS->HandleProtocol (
+                    Handles[Index],
+                    &gEfiSimpleFileSystemProtocolGuid,
+                    (VOID **)&Fs
+                    );
+    if (EFI_ERROR (Status)) {
+      continue;
+    }
+
+    Status = Fs->OpenVolume (Fs, &mFileRoot);
+    if (!EFI_ERROR (Status) && (mFileRoot != NULL)) {
+      break;
+    }
+
+    mFileRoot = NULL;
+  }
+
+  FreePool (Handles);
+  return (mFileRoot != NULL) ? EFI_SUCCESS : EFI_NOT_FOUND;
+}
+
+/** Read the current folder into mFileEntries. */
+STATIC EFI_GUID  mFileInfoGuid = EFI_FILE_INFO_ID;
+
+STATIC
+EFI_STATUS
+FileListCurrent (
+  VOID
+  )
+{
+  EFI_STATUS     Status;
+  EFI_FILE_INFO  *Info;
+  VOID           *Buffer;
+  UINTN          BufferSize;
+  UINTN          Size;
+  UINTN          Index;
+  FILE_ENTRY     *Entry;
+
+  mFileCount = 0;
+
+  Status = FileCurrentDir ()->SetPosition (FileCurrentDir (), 0);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  BufferSize = 1024;
+  Buffer     = AllocatePool (BufferSize);
+  if (Buffer == NULL) {
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  for (;;) {
+    Size   = BufferSize;
+    Status = FileCurrentDir ()->GetInfo (
+                                 FileCurrentDir (),
+                                 &mFileInfoGuid,
+                                 &Size,
+                                 Buffer
+                                 );
+    if (Status == EFI_BUFFER_TOO_SMALL) {
+      FreePool (Buffer);
+      BufferSize = Size;
+      Buffer     = AllocatePool (BufferSize);
+      if (Buffer == NULL) {
+        return EFI_OUT_OF_RESOURCES;
+      }
+
+      continue;
+    }
+
+    if (EFI_ERROR (Status)) {
+      break;
+    }
+
+    Info = (EFI_FILE_INFO *)Buffer;
+    if (Info->FileName[0] == 0) {
+      Status = EFI_SUCCESS;
+      break;
+    }
+
+    if (FileNameIs (Info->FileName, L".")) {
+      continue;
+    }
+
+    if (mFileCount >= FILES_MAX_ENTRIES) {
+      continue;
+    }
+
+    Entry            = &mFileEntries[mFileCount++];
+    FileCopyName (Entry->Name, Info->FileName);
+    Entry->Size      = Info->FileSize;
+    Entry->Directory = (BOOLEAN)((Info->Attribute & EFI_FILE_DIRECTORY) != 0);
+  }
+
+  FreePool (Buffer);
+
+  for (Index = 0; Index < mFileCount; Index++) {
+    if (FileNameIs (mFileEntries[Index].Name, L"..")) {
+      return EFI_SUCCESS;
+    }
+  }
+
+  return EFI_SUCCESS;
+}
+
+STATIC
+VOID
+FileDraw (
+  VOID
+  )
+{
+  UINTN       Index;
+  UINTN       Rows;
+  UINTN       Selectable;
+  FILE_ENTRY  *Entry;
+
+  ClearScreen ();
+  DrawTitle (L"Files");
+
+  Selectable = mFileCount + 1;
+  Print (
+    L"  %u entries, folder depth %u\r\n",
+    (UINT32)mFileCount,
+    (UINT32)mFileDepth
+    );
+  Print (L"  ----------------------------------------------------\r\n");
+
+  if (mFileSelection < mFileTop) {
+    mFileTop = mFileSelection;
+  }
+
+  if (mFileSelection >= mFileTop + FILES_ROWS) {
+    mFileTop = mFileSelection - FILES_ROWS + 1;
+  }
+
+  for (Rows = 0; (Rows < FILES_ROWS) && ((mFileTop + Rows) < Selectable); Rows++) {
+    Index = mFileTop + Rows;
+    if (Index == mFileCount) {
+      Print (L"  %s[ menu ]\r\n", (Index == mFileSelection) ? L">" : L" ");
+      continue;
+    }
+
+    Entry = &mFileEntries[Index];
+    if (Entry->Directory) {
+      Print (
+        L"  %s %s\\\r\n",
+        (Index == mFileSelection) ? L">" : L" ",
+        Entry->Name
+        );
+    } else {
+      Print (
+        L"  %s %s   %u KiB\r\n",
+        (Index == mFileSelection) ? L">" : L" ",
+        Entry->Name,
+        (UINT32)((Entry->Size + 1023) / 1024)
+        );
+    }
+  }
+
+  Print (L"\r\n");
+  Print (L"  Volume +/-  move     Hold power  open / menu\r\n");
+}
+
+STATIC
+VOID
+FilePreview (
+  IN EFI_FILE_PROTOCOL  *Dir,
+  IN FILE_ENTRY         *Entry
+  )
+{
+  EFI_STATUS     Status;
+  EFI_FILE_PROTOCOL *File;
+  EFI_INPUT_KEY  Key;
+  UINT8          Buffer[FILES_PREVIEW_BYTES];
+  UINTN          Size;
+  UINTN          Row;
+  UINTN          Column;
+
+  Status = Dir->Open (Dir, &File, Entry->Name, EFI_FILE_MODE_READ, 0);
+  if (EFI_ERROR (Status) || (File == NULL)) {
+    ClearScreen ();
+    DrawTitle (L"File");
+    Print (L"  %s\r\n", Entry->Name);
+    Print (L"  cannot open: %r\r\n", Status);
+    Print (L"\r\n  Any key returns.\r\n");
+    ReadKey (0, &Key);
+    return;
+  }
+
+  ZeroMem (Buffer, sizeof (Buffer));
+  Size   = sizeof (Buffer);
+  Status = File->Read (File, &Size, Buffer);
+  File->Close (File);
+
+  ClearScreen ();
+  DrawTitle (L"File");
+  Print (
+    L"  %s\r\n  %u bytes, first %u shown\r\n",
+    Entry->Name,
+    (UINT32)Entry->Size,
+    (UINT32)Size
+    );
+  Print (L"  ----------------------------------------------------\r\n");
+
+  if (EFI_ERROR (Status)) {
+    Print (L"  read failed: %r\r\n", Status);
+  } else {
+    for (Row = 0; (Row * 16) < Size; Row++) {
+      Print (L"  %04x ", (UINT32)(Row * 16));
+      for (Column = 0; (Column < 16) && (((Row * 16) + Column) < Size); Column++) {
+        Print (L"%02x ", Buffer[(Row * 16) + Column]);
+      }
+
+      Print (L"\r\n");
+    }
+  }
+
+  Print (L"\r\n  Any key returns.\r\n");
+  ReadKey (0, &Key);
+}
+
+/** TRUE when the user leaves the browser. */
+STATIC
+BOOLEAN
+FileOpenSelected (
+  VOID
+  )
+{
+  EFI_STATUS         Status;
+  EFI_FILE_PROTOCOL  *Next;
+  FILE_ENTRY         *Entry;
+  UINTN              Index;
+
+  if (mFileSelection >= mFileCount) {
+    return TRUE;
+  }
+
+  Entry = &mFileEntries[mFileSelection];
+
+  if (FileNameIs (Entry->Name, L"..")) {
+    if (mFileDepth > 0) {
+      mFileDepth--;
+      mFileDir[mFileDepth]->Close (mFileDir[mFileDepth]);
+      mFileDir[mFileDepth] = NULL;
+      FileListCurrent ();
+    }
+
+    return FALSE;
+  }
+
+  if (!Entry->Directory) {
+    FilePreview (FileCurrentDir (), Entry);
+    FileListCurrent ();
+    return FALSE;
+  }
+
+  if (mFileDepth >= FILES_MAX_DEPTH) {
+    return FALSE;
+  }
+
+  Next   = NULL;
+  Status = FileCurrentDir ()->Open (
+                                FileCurrentDir (),
+                                &Next,
+                                Entry->Name,
+                                EFI_FILE_MODE_READ,
+                                0
+                                );
+  if (EFI_ERROR (Status) || (Next == NULL)) {
+    return FALSE;
+  }
+
+  mFileDir[mFileDepth++] = Next;
+  FileListCurrent ();
+  for (Index = 0; Index < mFileCount; Index++) {
+    if (FileNameIs (mFileEntries[Index].Name, L"..")) {
+      mFileSelection = Index;
+      break;
+    }
+  }
+
+  return FALSE;
+}
+
+STATIC
+VOID
+RunFilesPage (
+  VOID
+  )
+{
+  EFI_STATUS     Status;
+  EFI_INPUT_KEY  Key;
+  UINTN          Selectable;
+
+  ClearScreen ();
+  DrawTitle (L"Files");
+
+  Status = FileSystemOpen ();
+  if (!EFI_ERROR (Status)) {
+    Status = FileListCurrent ();
+  }
+
+  if (EFI_ERROR (Status)) {
+    Print (L"  no FAT volume found (%r)\r\n", Status);
+    Print (L"\r\n  Any key returns to the menu.\r\n");
+    ReadKey (0, &Key);
+    FileCloseAll ();
+    return;
+  }
+
+  mFileSelection = 0;
+  mFileTop       = 0;
+
+  for (;;) {
+    FileDraw ();
+
+    if (EFI_ERROR (ReadKey (0, &Key))) {
+      continue;
+    }
+
+    Selectable = mFileCount + 1;
+
+    if (Key.ScanCode == SCAN_UP) {
+      mFileSelection = (mFileSelection == 0) ? Selectable - 1 : mFileSelection - 1;
+      continue;
+    }
+
+    if (Key.ScanCode == SCAN_DOWN) {
+      mFileSelection = (mFileSelection + 1) % Selectable;
+      continue;
+    }
+
+    if (Key.UnicodeChar == CHAR_CARRIAGE_RETURN) {
+      if (FileOpenSelected ()) {
+        break;
+      }
+
+      mFileTop = 0;
+    }
+  }
+
+  FileCloseAll ();
+}
+
 STATIC
 VOID
 DrawMain (
@@ -2104,21 +2610,6 @@ UefiMain (
       continue;
     }
 
-    //
-    // Drop navigation keys that arrive too close together.
-    //
-    if ((Key.ScanCode == SCAN_UP) || (Key.ScanCode == SCAN_DOWN)) {
-      UINT64  Now = GetPerformanceCounter ();
-      UINT64  Freq = GetPerformanceCounterProperties (NULL, NULL);
-      if ((Freq != 0) && (mLastNavTick != 0) &&
-          ((Now - mLastNavTick) < (Freq / 5ULL))) {
-        continue;
-      }
-      if (Freq != 0) {
-        mLastNavTick = Now;
-      }
-    }
-
     switch (Key.ScanCode) {
       case SCAN_UP:
         mSelection = (mSelection == 0) ? ITEM_COUNT - 1 : mSelection - 1;
@@ -2160,6 +2651,12 @@ UefiMain (
       // power selects, and XnuBoot returns to this menu when done.
       //
       LaunchXnuBoot ();
+      mMenuNeedsRedraw = TRUE;
+      continue;
+    }
+
+    if (mSelection == ITEM_FILES) {
+      RunFilesPage ();
       mMenuNeedsRedraw = TRUE;
       continue;
     }

@@ -79,7 +79,7 @@ the firmware there before it jumps to it.
 The image boots on the phone. The panel shows the console and the boot logo.
 The Blossom test menu is the platform boot option, so BDS opens it instead of
 shutting down. The redraw-under bug is fixed: ClearScreen now clears the
-framebuffer. The latest image md5 is b7011cc5daa831eb0af729e7c9ec738f.
+framebuffer. The latest image md5 is 148703578c289a6e8523d0b44fa09ce0.
 Device self-test reports 11 passed, 0 failed.
 
 Working (device-proven or reported):
@@ -92,3 +92,6 @@ Working (device-proven or reported):
 - Console top offset 48 px: the first text line is clear of the camera hole.
 - Console scrolling at the last text line: the text moves up one row and still
   starts below the camera hole.
+- Read-only file browser on the Files page: walks the FAT volumes, opens
+  folders, shows the first 128 bytes of a file as hex.
+- System page measures the CPU clock with PMCCNTR_EL0 and shows the core count.
