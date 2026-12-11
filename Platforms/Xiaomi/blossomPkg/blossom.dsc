@@ -123,6 +123,7 @@
   # Input
   #
   blossomPkg/Drivers/BlossomKeyDxe/BlossomKeyDxe.inf
+  blossomPkg/Drivers/SpiMapDxe/SpiMapDxe.inf
 
   #
   # Test menu: system, storage, keys, self test, and a way into the shell.

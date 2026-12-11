@@ -1,0 +1,31 @@
+## @file
+#  Maps the SPI3 (touch) MMIO region into the GCD so UEFI apps can access it.
+#
+
+[Defines]
+  INF_VERSION                    = 0x0001001a
+  BASE_NAME                      = SpiMapDxe
+  FILE_GUID                      = a1b2c3d4-1111-2222-3333-444455556666
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = SpiMapDxeEntry
+
+[Sources]
+  SpiMapDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Platforms/Xiaomi/blossomPkg/blossom.dec
+  Silicon/Silicium/SiliciumPkg/SiliciumPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  DxeServicesTableLib
+  DebugLib
+  BaseLib
+  IoLib
+
+[Depex]
+  TRUE
