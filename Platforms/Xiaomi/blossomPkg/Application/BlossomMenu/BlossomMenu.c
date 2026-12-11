@@ -2495,10 +2495,17 @@ SpiInit (
   VOID
   )
 {
-  // Enable mainpll (SYSPLL) in APMIXEDSYS so syspll3_d2 has a source.
-  // MAINPLL CON0 at 0x1000C23C: set bit 0 (enable) and bit 23 (reset bar).
-  MmioWrite32 (0x1000C23CUL, MmioRead32 (0x1000C23CUL) | 0x00800001U);
+  // Power on mainpll (SYSPLL) per mtk_pll_prepare: power register 0x1000C248.
+  // 1) set PWR_ON (bit 0), 2) clear ISO (bit 1), 3) enable (bit 0 of CON0),
+  // 4) wait, 5) set reset bar (bit 23 of CON0).
+  MmioWrite32 (0x1000C248UL, MmioRead32 (0x1000C248UL) | 0x00000001U);
+  gBS->Stall (10);
+  MmioWrite32 (0x1000C248UL, MmioRead32 (0x1000C248UL) & ~0x00000002U);
+  gBS->Stall (10);
+  MmioWrite32 (0x1000C23CUL, MmioRead32 (0x1000C23CUL) | 0x00000001U);
   gBS->Stall (100);
+  MmioWrite32 (0x1000C23CUL, MmioRead32 (0x1000C23CUL) | 0x00800000U);
+  gBS->Stall (50);
   // AP_PLL_CON3 HW mode (MPLL, CCIPLL, MAINPLL).
   MmioWrite32 (0x1000C00CUL, MmioRead32 (0x1000C00CUL) & 0xFFFFFFE1U);
   gBS->Stall (50);
@@ -2687,7 +2694,7 @@ RunTouchPage (
          MmioRead32 (0x10000060UL),
          MmioRead32 (0x100010ACUL),
          MmioRead32 (SPI3_BASE + 0x00));
-  Print (L"\r\n  MAINPLL_CON0: %08x  AP_PLL_CON3: %08x", MmioRead32 (0x1000C23CUL), MmioRead32 (0x1000C00CUL));
+  Print (L"\r\n  MAINPLL_CON0: %08x  MAINPLL_PWR: %08x  AP_PLL_CON3: %08x", MmioRead32 (0x1000C23CUL), MmioRead32 (0x1000C248UL), MmioRead32 (0x1000C00CUL));
   Print (L"\r\n  PLLON0: %08x  PLLON1: %08x", MmioRead32 (0x1000C044UL), MmioRead32 (0x1000C048UL));
   Print (L"\r\n  CLKCFG_UPD: %08x  TOPCKGEN_00: %08x  TOPCKGEN_60: %08x", MmioRead32 (0x10000004UL), MmioRead32 (0x10000000UL), MmioRead32 (0x10000060UL));
   Print (L"\r\n  SPI_COMMON_00: %08x  RESET_30: %08x  RESET_34: %08x", MmioRead32 (0x14002000UL), MmioRead32 (0x10001030UL), MmioRead32 (0x10001034UL));
