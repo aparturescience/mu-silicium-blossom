@@ -60,8 +60,11 @@ the firmware there before it jumps to it.
   validated for MT6765 and the DSDT describes eight cores.
 - **One core.** `PcdCoreCount` is 1, as in the EDK II build that boots on this
   phone.
-- **Storage not confirmed on device.** eMMC/SD access depends on clocks LK
-  leaves on; not yet tested.
+- **Storage under test on device.** On device, MSDC0 reads back CFG 0x0200019B
+  (clock stable, 50 MHz) and TOP_CTRL 0x0000A000, so MsdcDxe reaches eMMC
+  identification and installs the pass-thru. The Storage page now also prints
+  the block IO handle count, an LBA0 read result, SDC_CFG, PS and INTEN.
+  eMMC runs on 1 data line: `MsdcDxe` never calls `MsdcSetBusWidth (8)`.
 - **Keys work on device.** Volume up/down move the selection and the power key
   selects an item.
 - **No shell in this build.** The menu has no exit-to-shell item.
@@ -74,7 +77,7 @@ the firmware there before it jumps to it.
 The image boots on the phone. The panel shows the console and the boot logo.
 The Blossom test menu is the platform boot option, so BDS opens it instead of
 shutting down. The redraw-under bug is fixed: ClearScreen now clears the
-framebuffer. The latest image md5 is 19af95828ce9af96f74ed921a8628741.
+framebuffer. The latest image md5 is 26f3dfd270da1993ba10075f19227d5e.
 Device self-test reports 11 passed, 0 failed.
 
 Working (device-proven or reported):

@@ -452,6 +452,8 @@ DrawStoragePage (
   UINTN             Index;
   EFI_BLOCK_IO_PROTOCOL  *BlockIo;
   UINT64            Bytes;
+  UINT8             *Buffer;
+  UINT32            Sig;
 
   ClearScreen ();
   DrawTitle (L"Storage");
@@ -484,6 +486,33 @@ DrawStoragePage (
       );
   }
 
+  Print (L"\r\n  Block IO handles: %u\r\n", (UINT32)Count);
+
+  //
+  // Read block 0 of the first device. A working path returns EFI_SUCCESS and
+  // leaves the MBR signature 0xAA55 at the end of the block.
+  //
+  if (Count > 0) {
+    Buffer = AllocateZeroPool (512);
+    if (Buffer != NULL) {
+      Status = gBS->HandleProtocol (Handles[0], &gEfiBlockIoProtocolGuid, (VOID **)&BlockIo);
+      if (!EFI_ERROR (Status) && (BlockIo->Media->BlockSize == 512)) {
+        Status = BlockIo->ReadBlocks (BlockIo, BlockIo->Media->MediaId, 0, 512, Buffer);
+        Sig    = (UINT32)Buffer[510] | ((UINT32)Buffer[511] << 8);
+        Print (
+          L"  LBA0 read: %r  mbr %04x  first %08x\r\n",
+          Status,
+          Sig,
+          *(UINT32 *)Buffer
+          );
+      } else {
+        Print (L"  LBA0 read: skipped\r\n");
+      }
+
+      FreePool (Buffer);
+    }
+  }
+
   //
   // Controller state, so a failure can be placed: a clock-gated or
   // unconfigured MSDC reads back as 0 or 0xffffffff even with no card.
@@ -494,7 +523,14 @@ DrawStoragePage (
     MmioRead32 (0x11230000 + 0x03c),
     MmioRead32 (0x11230000 + 0x00c)
     );
-  Print (L"  MSDC0: TOP_CTRL %08x\r\n", MmioRead32 (0x11C90000 + 0x000));
+  Print (L"  MSDC0: TOP_CTRL %08x  SDC_CFG %08x\r\n",
+    MmioRead32 (0x11C90000 + 0x000),
+    MmioRead32 (0x11230000 + 0x030)
+    );
+  Print (L"  MSDC0: PS %08x  INTEN %08x\r\n",
+    MmioRead32 (0x11230000 + 0x008),
+    MmioRead32 (0x11230000 + 0x010)
+    );
 
   FreePool (Handles);
   Print (L"\r\n  Any key returns to the menu.\r\n");
