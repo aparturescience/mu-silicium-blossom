@@ -2623,6 +2623,28 @@ RunTouchPage (
   Print (L"\r\n  CMD: %08x  STAT0: %08x",
          MmioRead32 (SPI3_BASE + 0x18),
          MmioRead32 (SPI3_BASE + 0x1c));
+  {
+    UINTN MapSize = 0, MapKey, DescSize;
+    UINT32 DescVer;
+    EFI_MEMORY_DESCRIPTOR *Map = NULL;
+    EFI_STATUS st = gBS->GetMemoryMap (&MapSize, Map, &MapKey, &DescSize, &DescVer);
+    MapSize += 2 * DescSize;
+    Map = AllocatePool (MapSize);
+    st = gBS->GetMemoryMap (&MapSize, Map, &MapKey, &DescSize, &DescVer);
+    Print (L"\r\n  GetMemoryMap: %r, size=%d", st, MapSize);
+    // Check if SPI3 is in the map
+    UINTN count = MapSize / DescSize;
+    BOOLEAN found = FALSE;
+    for (UINTN i = 0; i < count; i++) {
+      EFI_MEMORY_DESCRIPTOR *d = (EFI_MEMORY_DESCRIPTOR *)((UINT8 *)Map + i * DescSize);
+      if (d->PhysicalStart == SPI3_BASE) {
+        found = TRUE;
+        Print (L"  SPI3 found: type=%d attr=%lx", d->Type, d->Attribute);
+        break;
+      }
+    }
+    if (!found) Print (L"  SPI3 NOT in memory map");
+  }
   MmioWrite32 (SPI3_BASE + 0x00, 0x12345678U);
   gBS->Stall (10);
   Print (L"\r\n  write-test CFG0: %08x",
