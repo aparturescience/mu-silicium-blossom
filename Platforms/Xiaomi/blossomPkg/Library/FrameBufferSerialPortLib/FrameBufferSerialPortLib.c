@@ -173,6 +173,16 @@ newline:
 	m_Position.x = 0;
 	if (m_Position.y >= m_MaxPosition.y - scale_factor)
 	{
+		if (scale_factor == 1)
+		{
+			// Scroll one text row and redraw this character on the last row.
+			FbConScrollUp();
+			m_Position.y = m_MaxPosition.y - scale_factor;
+
+			if (intstate) ArmEnableInterrupts();
+			goto paint;
+		}
+
 		ResetFb();
 		FbConFlush();
 		m_Position.y = 0;
@@ -317,23 +327,24 @@ void FbConDrawglyph
 	}
 }
 
-/* TODO: Take stride into account */
+/*
+ * Move the text area up by one text row and clear the row that is now free.
+ * One screen row is gStride bytes, not gWidth pixels, so the copy works on
+ * bytes and keeps the padding of each row intact.
+ */
 void FbConScrollUp(void)
 {
-	unsigned short *dst = (void*)FixedPcdGet32(PcdMipiFrameBufferAddress);
-	unsigned short *src = dst + (gWidth * FONT_HEIGHT);
-	unsigned count = gWidth * (gHeight - FONT_HEIGHT);
+	UINT8 *Base = (void*)FixedPcdGet32(PcdMipiFrameBufferAddress);
+	UINTN Top = FixedPcdGet32(PcdMipiFrameBufferTextTopOffset);
+	UINTN Rows = gHeight - Top - FONT_HEIGHT;
+	UINT8 *Dst = Base + Top * gStride;
+	UINT8 *Src = Dst + FONT_HEIGHT * gStride;
 
-	while (count--)
-	{
-		*dst++ = *src++;
-	}
+	for (UINTN i = 0; i < Rows * gStride; i++)
+		Dst[i] = Src[i];
 
-	count = gWidth * FONT_HEIGHT;
-	while (count--)
-	{
-		*dst++ = m_Color.Background;
-	}
+	for (UINTN i = 0; i < FONT_HEIGHT * gStride; i++)
+		Dst[Rows * gStride + i] = 0;
 
 	FbConFlush();
 }

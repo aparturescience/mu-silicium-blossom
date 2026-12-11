@@ -65,7 +65,8 @@ the firmware there before it jumps to it.
   EFI_SUCCESS and its MBR signature is 55 aa, and the page counts 46 block IO
   handles. SDC_CFG was 0x07080000, so the bus was 1 bit. `CardSetBusMode` now
   switches the eMMC to 8 data lines and falls back to 1 bit if the switch or
-  the status check fails; that change is not yet tested on device.
+  the status check fails. On device SDC_CFG then reads 0x070A0000, so bits
+  16-17 (bus width) are 2, and block 0 still reads with MBR 55 aa.
 - **Keys work on device.** Volume up/down move the selection and the power key
   selects an item.
 - **No shell in this build.** The menu has no exit-to-shell item.
@@ -78,7 +79,7 @@ the firmware there before it jumps to it.
 The image boots on the phone. The panel shows the console and the boot logo.
 The Blossom test menu is the platform boot option, so BDS opens it instead of
 shutting down. The redraw-under bug is fixed: ClearScreen now clears the
-framebuffer. The latest image md5 is ae2559cf51e127f56613bf17a1185020.
+framebuffer. The latest image md5 is 87e0ba64868c848485c20a553fe2cd1f.
 Device self-test reports 11 passed, 0 failed.
 
 Working (device-proven or reported):
@@ -87,7 +88,9 @@ Working (device-proven or reported):
 - ClearScreen clears the framebuffer (redraw-under bug fixed).
 - ACPI self-test passes.
 - eMMC block reads: block 0 returns the MBR signature 55 aa.
+- 8-line eMMC bus: SDC_CFG bus width field reads 2.
+- Console top offset 48 px: the first text line is clear of the camera hole.
 
 Not yet confirmed on device:
-- The 8-line eMMC bus (SDC_CFG bus width field).
-- Console top offset and bottom newline scrolling.
+- Scrolling at the last text line. The console now scrolls the text area up
+  by one row instead of clearing the whole screen, but this is not tested.
