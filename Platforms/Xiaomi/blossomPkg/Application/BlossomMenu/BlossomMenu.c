@@ -2507,14 +2507,10 @@ SpiInit (
   }
   MmioWrite32 (SPI3_BASE + SPI_CMD, SPI_CMD_RST);
   gBS->Stall (50);
-  MmioWrite32 (SPI3_BASE + SPI_CMD, 0);
-  // Configure CMD register like mtk_spi_hw_init (MSB first, finish/pause IE).
+  // Configure CMD register (MSB first, finish/pause IE); keep these bits.
   MmioWrite32 (SPI3_BASE + SPI_CMD,
                (1U << 16) | (1U << 17) | (1U << 12) | (1U << 13));
-  // tick delay in CFG1 (bits 29-31)
-  // CS idle already set per transfer
   gBS->Stall (50);
-  MmioWrite32 (SPI3_BASE + SPI_CMD, 0);
   // slow clock: high/low ~ 0x0f each
   MmioWrite32 (SPI3_BASE + SPI_CFG0, 0x0f0f0f0fU);
   MmioWrite32 (SPI3_BASE + SPI_CFG1, 0x00000002U);
@@ -2548,6 +2544,7 @@ SpiTransfer (
     MmioWrite32 (SPI3_BASE + SPI_TXDATA, Word);
   }
 
+  MmioWrite32 (SPI3_BASE + SPI_CFG0, 0x0f0f0f0fU);
   MmioWrite32 (SPI3_BASE + SPI_CFG1,
                (UINT32)((Len - 1) << 16) | 0x00000002U);
   {
