@@ -71,7 +71,7 @@ the firmware there before it jumps to it.
 The image boots on the phone. The panel shows the console and the boot logo.
 The Blossom test menu is the platform boot option, so BDS opens it instead of
 shutting down. The redraw-under bug is fixed: ClearScreen now clears the
-framebuffer. The latest image md5 is 6f59915fda527f47793d6a1f46ce6131.
+framebuffer. The latest image md5 is 67358207a4d4df691ab02f94dd502320.
 Device self-test reports 11 passed, 0 failed.
 
 Working (device-proven or reported):
