@@ -2495,10 +2495,27 @@ SpiInit (
   VOID
   )
 {
-  // Enable the SPI3 clock: clear topckgen spi_sel gate (bit 31 of CLK_CFG_2).
+  // Enable mainpll (SYSPLL) in APMIXEDSYS so syspll3_d2 has a source.
+  MmioWrite32 (0x1000C00CUL, MmioRead32 (0x1000C00CUL) & 0xFFFFFFE1U);
+  gBS->Stall (50);
+  MmioWrite32 (0x1000C044UL, MmioRead32 (0x1000C044UL) & 0x01041041U);
+  gBS->Stall (50);
+  MmioWrite32 (0x1000C048UL, MmioRead32 (0x1000C048UL) & 0x01041041U);
+  gBS->Stall (50);
+
+  // Set SPI_SEL mux to index 1 (syspll3_d2): bits [24:25] = 01.
+  MmioWrite32 (0x10000068UL, (3U << 24));
+  gBS->Stall (10);
+  MmioWrite32 (0x10000064UL, (1U << 24));
+  gBS->Stall (10);
+  // Clear topckgen spi_sel gate (bit 31 of CLK_CFG_2).
   MmioWrite32 (0x10000068UL, (1U << 31));
   gBS->Stall (50);
-  // Enable the SPI3 infracfg CG (bit 10): try set register 0xA4.
+  // Trigger CLK_CFG_UPDATE bit 11 to apply mux change.
+  MmioWrite32 (0x10000004UL, (1U << 11));
+  gBS->Stall (50);
+
+  // Enable the SPI3 infracfg CG (bit 10): set register 0xA4.
   MmioWrite32 (0x100010A4UL, (1U << 10));
   gBS->Stall (100);
   // If not set, try clear register 0xA8 (in case polarity is inverted).
