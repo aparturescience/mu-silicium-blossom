@@ -20,7 +20,7 @@ index 9d6d103af8..2863ce96ce 100644
    )
  {
    EFI_STATUS  Status;
-+  CHAR8       ClearString[] = { 0x1B, [, 2, J, 0x1B, [, H, 0 };
++  CHAR8       ClearString[] = { 0x1B, '[', '2', 'J', 0x1B, '[', 'H', 0 };
  
 +  SerialPortWrite ((UINT8 *)ClearString, sizeof (ClearString) - 1);
    Status = This->SetCursorPosition (This, 0, 0);

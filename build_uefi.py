@@ -484,6 +484,12 @@ def main ():
     # Delete Old Build Files
     cleanup_old_build (ctx.device, ctx.device_model, ctx.cleanup)
 
+    # The AArch64 build does not use nasm. Remove the external dependency file
+    # so stuart does not try to download a package this build never needs.
+    nasm_extdep = MU_BASECORE_PATH / "BaseTools/Bin/nasm_ext_dep.yaml"
+    if nasm_extdep.is_file ():
+        nasm_extdep.unlink ()
+
     # Remove Mu_Basecore Patches
     for patch_name in ["Auth-Service.patch", "Boot-Manager.patch", "Timer.patch", "Usb-Bus.patch", "Clear-Screen.patch"]:
         handle_git_patch (MU_BASECORE_PATH, patch_name, True)
