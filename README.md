@@ -8,6 +8,9 @@ This Project focuses on Making ARM-Based Devices Boot Operating Systems like Win
 
 ## Blossom (Xiaomi Redmi 9A, MT6765)
 
+> **RAM:** This UEFI assumes a Redmi 9A with 2 GB of RAM. It has not been
+> tested on other RAM configurations.
+
 This fork keeps one maintained platform: `Platforms/Xiaomi/blossomPkg`.
 See [Platforms/Xiaomi/blossomPkg/README.md](Platforms/Xiaomi/blossomPkg/README.md)
 for what works, what does not, and how to build.

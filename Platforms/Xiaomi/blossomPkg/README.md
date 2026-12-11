@@ -2,6 +2,9 @@
 
 Mu-Silicium platform for the Redmi 9A family, laid out like `lancelotPkg`.
 
+> **RAM:** This UEFI assumes a Redmi 9A with 2 GB of RAM. It has not been
+> tested on other RAM configurations.
+
 ## Build
 
 Start from a fresh clone. The submodules are needed. The build applies the
