@@ -62,10 +62,10 @@ the firmware there before it jumps to it.
   phone.
 - **Storage not confirmed on device.** eMMC/SD access depends on clocks LK
   leaves on; not yet tested.
-- **Keys not confirmed on device.** Volume up/down and power key paths are
-  ported but not yet verified for stable navigation.
-- **Shell not confirmed on device.**
-- **Console 10 px top offset not yet verified on device.**
+- **Keys work on device.** Volume up/down move the selection and the power key
+  selects an item.
+- **No shell in this build.** The menu has no exit-to-shell item.
+- **Console top offset raised to 48 px; not yet verified on device.**
 - **Framebuffer newline scrolling at the bottom is reverted; not yet verified.**
 - **BlossomMenu.uni STR_MODULE_ABSTRACT not picked up (cosmetic).**
 
@@ -74,7 +74,7 @@ the firmware there before it jumps to it.
 The image boots on the phone. The panel shows the console and the boot logo.
 The Blossom test menu is the platform boot option, so BDS opens it instead of
 shutting down. The redraw-under bug is fixed: ClearScreen now clears the
-framebuffer. The latest image md5 is 67358207a4d4df691ab02f94dd502320.
+framebuffer. The latest image md5 is 19af95828ce9af96f74ed921a8628741.
 Device self-test reports 11 passed, 0 failed.
 
 Working (device-proven or reported):
@@ -84,5 +84,5 @@ Working (device-proven or reported):
 - ACPI self-test passes.
 
 Not yet confirmed on device:
-- Storage (eMMC/SD), keys (volume/power), shell.
-- Console 10 px top offset and bottom newline scrolling.
+- Storage (eMMC/SD).
+- Console top offset and bottom newline scrolling.

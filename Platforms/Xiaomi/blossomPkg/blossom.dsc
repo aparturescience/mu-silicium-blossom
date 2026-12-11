@@ -70,8 +70,8 @@
   gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferVisibleHeight|1600
   gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferPixelBpp|32
   gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferStride|2944
-  # First text line 10 pixels below the panel top edge (camera hole).
-  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferTextTopOffset|10
+  # First text line below the panel top edge, clear of the camera hole.
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferTextTopOffset|48
 
   #
   # Storage

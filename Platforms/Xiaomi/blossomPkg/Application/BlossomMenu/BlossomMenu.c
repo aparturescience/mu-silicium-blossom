@@ -124,11 +124,18 @@ STATIC CONST CHAR16  *mItems[] = {
   L"Interrupts",
   L"XNU boot",
   L"Handoff test",
-  L"Reboot",
-  L"Exit to shell"
+  L"Reboot"
 };
 
 #define ITEM_COUNT  (sizeof (mItems) / sizeof (mItems[0]))
+
+//
+// Item indexes, in the same order as mItems[]. This build has no shell, so the
+// menu has no exit item: every selection opens a page or reboots the phone.
+//
+#define ITEM_XNU       5
+#define ITEM_HANDOFF   6
+#define ITEM_REBOOT    7
 
 STATIC
 UINT32
@@ -476,6 +483,18 @@ DrawStoragePage (
       BlockIo->Media->MediaPresent ? "" : "(no media)"
       );
   }
+
+  //
+  // Controller state, so a failure can be placed: a clock-gated or
+  // unconfigured MSDC reads back as 0 or 0xffffffff even with no card.
+  //
+  Print (
+    L"\r\n  MSDC0: CFG %08x  STS %08x  INT %08x\r\n",
+    MmioRead32 (0x11230000 + 0x000),
+    MmioRead32 (0x11230000 + 0x03c),
+    MmioRead32 (0x11230000 + 0x00c)
+    );
+  Print (L"  MSDC0: TOP_CTRL %08x\r\n", MmioRead32 (0x11C90000 + 0x000));
 
   FreePool (Handles);
   Print (L"\r\n  Any key returns to the menu.\r\n");
@@ -2083,14 +2102,7 @@ UefiMain (
       continue;
     }
 
-    if (mSelection == ITEM_COUNT - 1) {
-      //
-      // Exit: hand control back to BDS, which boots the shell next.
-      //
-      return EFI_SUCCESS;
-    }
-
-    if (mSelection == ITEM_COUNT - 3) {
+    if (mSelection == ITEM_HANDOFF) {
       //
       // Irreversible: this one does not return on success.
       //
@@ -2099,13 +2111,13 @@ UefiMain (
       continue;
     }
 
-    if (mSelection == ITEM_COUNT - 2) {
+    if (mSelection == ITEM_REBOOT) {
       Print (L"\r\n  Rebooting...\r\n");
       gRT->ResetSystem (EfiResetCold, EFI_SUCCESS, 0, NULL);
       continue;
     }
 
-    if (mSelection == 5) {
+    if (mSelection == ITEM_XNU) {
       //
       // XNU parser test: runs the standalone XnuBoot application from this
       // firmware volume. No keyboard needed - volume buttons navigate,
