@@ -60,11 +60,12 @@ the firmware there before it jumps to it.
   validated for MT6765 and the DSDT describes eight cores.
 - **One core.** `PcdCoreCount` is 1, as in the EDK II build that boots on this
   phone.
-- **Storage under test on device.** On device, MSDC0 reads back CFG 0x0200019B
-  (clock stable, 50 MHz) and TOP_CTRL 0x0000A000, so MsdcDxe reaches eMMC
-  identification and installs the pass-thru. The Storage page now also prints
-  the block IO handle count, an LBA0 read result, SDC_CFG, PS and INTEN.
-  eMMC runs on 1 data line: `MsdcDxe` never calls `MsdcSetBusWidth (8)`.
+- **Storage works on device, on 1 data line.** MSDC0 reads back CFG 0x0200019B
+  (clock stable, 50 MHz) and TOP_CTRL 0x0000A000. Block 0 reads with
+  EFI_SUCCESS and its MBR signature is 55 aa, and the page counts 46 block IO
+  handles. SDC_CFG was 0x07080000, so the bus was 1 bit. `CardSetBusMode` now
+  switches the eMMC to 8 data lines and falls back to 1 bit if the switch or
+  the status check fails; that change is not yet tested on device.
 - **Keys work on device.** Volume up/down move the selection and the power key
   selects an item.
 - **No shell in this build.** The menu has no exit-to-shell item.
@@ -77,7 +78,7 @@ the firmware there before it jumps to it.
 The image boots on the phone. The panel shows the console and the boot logo.
 The Blossom test menu is the platform boot option, so BDS opens it instead of
 shutting down. The redraw-under bug is fixed: ClearScreen now clears the
-framebuffer. The latest image md5 is 26f3dfd270da1993ba10075f19227d5e.
+framebuffer. The latest image md5 is ae2559cf51e127f56613bf17a1185020.
 Device self-test reports 11 passed, 0 failed.
 
 Working (device-proven or reported):
@@ -85,7 +86,8 @@ Working (device-proven or reported):
 - Console text and boot logo on the panel.
 - ClearScreen clears the framebuffer (redraw-under bug fixed).
 - ACPI self-test passes.
+- eMMC block reads: block 0 returns the MBR signature 55 aa.
 
 Not yet confirmed on device:
-- Storage (eMMC/SD).
+- The 8-line eMMC bus (SDC_CFG bus width field).
 - Console top offset and bottom newline scrolling.

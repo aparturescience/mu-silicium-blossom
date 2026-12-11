@@ -1210,6 +1210,30 @@ CardSetBusMode (
       DEBUG ((DEBUG_ERROR, "MsdcDxe: EMMCSwitch failed with status %r\n", Status));
       return Status;
     }
+
+    //
+    // Move the card and the host to 8 data lines. CMD and the R1 status
+    // response use the CMD line, so a failed switch can be undone here.
+    //
+    Status = EMMCSwitch(PassThru, 3, 183, 2, 0);
+    if (!EFI_ERROR(Status))
+    {
+      MsdcSetBusWidth(Private, 8);
+      if (EFI_ERROR(CardSendStatus(PassThru, Rca, &DevStatus)) || (DevStatus & BIT7))
+      {
+        DEBUG ((DEBUG_ERROR, "MsdcDxe: 8-bit bus unusable, back to 1 bit\n"));
+        MsdcSetBusWidth(Private, 1);
+        EMMCSwitch(PassThru, 3, 183, 0, 0);
+      }
+      else
+      {
+        DEBUG ((DEBUG_ERROR, "MsdcDxe: eMMC runs on 8 data lines\n"));
+      }
+    }
+    else
+    {
+      DEBUG ((DEBUG_ERROR, "MsdcDxe: 8-bit switch failed with status %r\n", Status));
+    }
   }
 
   Status = CardSendStatus(PassThru, Rca, &DevStatus);
