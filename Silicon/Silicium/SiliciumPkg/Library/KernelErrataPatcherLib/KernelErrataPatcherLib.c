@@ -196,6 +196,13 @@ KepExitBootServicesHook (
   //
   DEBUG ((EFI_D_ERROR, "[KEP] CHECKPOINT ExitBootServices entered, MapKey 0x%x\n", MapKey));
 
+  //
+  // Repeat the ACPI list here, because the Windows logo covers the early
+  // copy of it. This copy is the last thing on the screen before Windows
+  // takes over.
+  //
+  PrintAcpiTables ();
+
   // Restore Original EBS
   gBS->ExitBootServices = mOrigExitBootServices;
 
