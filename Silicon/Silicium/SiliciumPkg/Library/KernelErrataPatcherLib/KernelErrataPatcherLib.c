@@ -85,6 +85,9 @@ PrintAcpiTables (
     CopyMem (Signature, Table, 4);
     Signature[4] = 0;
     DEBUG ((EFI_D_ERROR, "[ACPI] [%d] %p %a len %d\n", Index, Table, Signature, ReadUnaligned32 ((UINT32 *)(Table + 4))));
+    if (Signature[0] == 'F' && Signature[1] == 'A' && Signature[2] == 'C' && Signature[3] == 'P') {
+      DEBUG ((EFI_D_ERROR, "[ACPI] FADT DSDT32 %x X_DSDT %lx\n", ReadUnaligned32 ((UINT32 *)(Table + 0x28)), ReadUnaligned64 ((UINT64 *)(Table + 0x8C))));
+    }
   }
 }
 
