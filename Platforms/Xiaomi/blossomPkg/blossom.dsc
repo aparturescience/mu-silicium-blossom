@@ -34,6 +34,14 @@
   gArmTokenSpaceGuid.PcdSystemMemoryBase|0x40000000
 
   #
+  # Match the reference build that boots WinRE: one core, correct timer freq,
+  # and GICC base.
+  #
+  gArmPlatformTokenSpaceGuid.PcdCoreCount|1
+  gArmPlatformTokenSpaceGuid.PcdClusterCount|1
+  gArmTokenSpaceGuid.PcdGicInterruptInterfaceBase|0x0C400000
+
+  #
   # UEFI Stack
   #
   gArmPlatformTokenSpaceGuid.PcdCPUCoresStackBase|0x40C00000
