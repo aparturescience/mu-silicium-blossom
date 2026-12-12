@@ -15,8 +15,9 @@
 
 #include <Configuration/BlossomDisplay.h>
 
-// Ported from woablossom: configure the real OVL scanout to the visible width
-// (720 px) and BGRX so Windows and the firmware agree on pitch and pixel format.
+// Ported from woablossom: fix the OVL color format and per-pixel alpha so the
+// colored Windows screen is not corrupted. The pitch is left at the LK stride
+// because the firmware console paints directly with that stride.
 #define BLOSSOM_CONFIGURE_SCANOUT
 #include <BlossomScanout.h>
 
@@ -176,7 +177,7 @@ DisplayBlt(
       DestinationX, DestinationY, Width, Height, Delta);
 
   // The panel reads the framebuffer through DMA, so flush the CPU cache or the
-  // panel can show stale pixels (mangled text).
+  // panel can show stale pixels.
   WriteBackInvalidateDataCacheRange(
       (void *)mDisplay.Mode->FrameBufferBase, mDisplay.Mode->FrameBufferSize);
 
@@ -192,30 +193,25 @@ SimpleFbDxeInitialize(
 {
   EFI_STATUS Status             = EFI_SUCCESS;
   EFI_HANDLE hUEFIDisplayHandle = NULL;
-  BOOLEAN    ScanoutConfigured  = FALSE;
 
   DEBUG((EFI_D_ERROR, "SimpleFbDxe: Initializing FrameBuffer...\n"));
 
   UINT32 MipiFrameBufferAddr   = FixedPcdGet32(PcdMipiFrameBufferAddress);
   UINT32 MipiFrameBufferWidth  = FixedPcdGet32(PcdMipiFrameBufferWidth);
   UINT32 MipiFrameBufferHeight = FixedPcdGet32(PcdMipiFrameBufferHeight);
-  UINT32 MipiFrameBufferStride = FixedPcdGet32(PcdMipiFrameBufferStride);
-  UINT32 VisibleWidth          = FixedPcdGet32(PcdMipiFrameBufferVisibleWidth);
 
   if (MipiFrameBufferAddr == 0 || MipiFrameBufferWidth == 0 || MipiFrameBufferHeight == 0) {
     DEBUG((EFI_D_ERROR, "SimpleFbDxe: Invalid FrameBuffer parameters\n"));
     return EFI_DEVICE_ERROR;
   }
 
-  // Point the OVL at the real panel width and BGRX. On success the hardware
-  // pitch becomes VisibleWidth * 4, so GOP must report the same pitch.
-  Status = BlossomConfigureScanout(VisibleWidth, MipiFrameBufferHeight,
-                                   MipiFrameBufferStride, MipiFrameBufferAddr);
+  // Fix the OVL color format and per-pixel alpha for Windows. Do not change the
+  // pitch: the firmware console draws with the LK stride.
+  Status = BlossomConfigureScanout(MipiFrameBufferWidth, MipiFrameBufferHeight,
+                                   FixedPcdGet32(PcdMipiFrameBufferStride),
+                                   MipiFrameBufferAddr);
   if (EFI_ERROR(Status)) {
-    DEBUG((EFI_D_ERROR, "SimpleFbDxe: scanout not configured: %r, keeping stride\n", Status));
-  } else {
-    ScanoutConfigured = TRUE;
-    MipiFrameBufferWidth = VisibleWidth;
+    DEBUG((EFI_D_ERROR, "SimpleFbDxe: scanout format not fixed: %r\n", Status));
   }
 
   if (mDisplay.Mode == NULL) {
@@ -243,14 +239,9 @@ SimpleFbDxeInitialize(
   mDisplay.Mode->Info->HorizontalResolution = MipiFrameBufferWidth;
   mDisplay.Mode->Info->VerticalResolution   = MipiFrameBufferHeight;
 
-  UINT32 LineLength;
-  if (ScanoutConfigured) {
-    LineLength = MipiFrameBufferWidth * FB_BYTES_PER_PIXEL;
-  } else {
-    LineLength = FixedPcdGet32(PcdMipiFrameBufferStride);
-  }
-
+  UINT32 LineLength = FixedPcdGet32(PcdMipiFrameBufferStride);
   UINT64 MinimumLineLength = (UINT64)MipiFrameBufferWidth * FB_BYTES_PER_PIXEL;
+
   if (LineLength == 0 || (UINT64)LineLength < MinimumLineLength) {
     DEBUG((EFI_D_ERROR,
            "SimpleFbDxe: Invalid stride %u for width %u\n",

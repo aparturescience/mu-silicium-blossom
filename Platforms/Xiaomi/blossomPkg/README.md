@@ -79,9 +79,10 @@ the firmware there before it jumps to it.
 The image boots on the phone. The panel shows the console and the boot logo.
 The Blossom test menu is the platform boot option, so BDS opens it instead of
 shutting down. The redraw-under bug is fixed: ClearScreen now clears the
-framebuffer. The OVL scanout is now set to the visible width (720 px)
-and BGRX, ported from woablossom, so Windows and the firmware use one
-pitch. The latest image md5 is b2e8651c6211f20db897c738894a8c80.
+framebuffer. The OVL color format is now set to BGRX with per-pixel alpha off,
+ported from woablossom. The pitch stays at the LK 2944 stride because
+the firmware console paints with that stride. The latest image md5 is
+1a210e561a6558e19e9f731898120776.
 Device self-test reports 11 passed, 0 failed.
 
 Working (device-proven or reported):
