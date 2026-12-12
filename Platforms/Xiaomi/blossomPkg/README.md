@@ -79,7 +79,9 @@ the firmware there before it jumps to it.
 The image boots on the phone. The panel shows the console and the boot logo.
 The Blossom test menu is the platform boot option, so BDS opens it instead of
 shutting down. The redraw-under bug is fixed: ClearScreen now clears the
-framebuffer. The latest image md5 is 27f27cc2c1f076b0bc78a0ad965e0a1f.
+framebuffer. The OVL scanout is now set to the visible width (720 px)
+and BGRX, ported from woablossom, so Windows and the firmware use one
+pitch. The latest image md5 is c4531970307e555088c99ca91bc4b679.
 Device self-test reports 11 passed, 0 failed.
 
 Working (device-proven or reported):

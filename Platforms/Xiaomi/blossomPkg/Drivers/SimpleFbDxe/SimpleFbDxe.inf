@@ -27,6 +27,7 @@
   MemoryAllocationLib
   DebugLib
   IoLib
+  TimerLib
   PcdLib
   FrameBufferBltLib
   CacheMaintenanceLib
@@ -38,6 +39,7 @@
 [FixedPcd]
   gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferAddress
   gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferWidth
+  gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferVisibleWidth
   gBlossomPkgTokenSpaceGuid.PcdMipiFrameBufferHeight
 
 [Pcd]

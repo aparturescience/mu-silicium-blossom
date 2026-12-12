@@ -1,5 +1,6 @@
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
+#include <Library/CacheMaintenanceLib.h>
 #include <Library/DebugLib.h>
 #include <Library/DxeServicesTableLib.h>
 #include "Library/FrameBufferBltLib.h"
@@ -13,6 +14,11 @@
 #include <Uefi.h>
 
 #include <Configuration/BlossomDisplay.h>
+
+// Ported from woablossom: configure the real OVL scanout to the visible width
+// (720 px) and BGRX so Windows and the firmware agree on pitch and pixel format.
+#define BLOSSOM_CONFIGURE_SCANOUT
+#include <BlossomScanout.h>
 
 /// Defines
 #define VNBYTES(bpix) (1 << (bpix)) / 8
@@ -33,11 +39,6 @@ STATIC_ASSERT (
   <= BLOSSOM_DISPLAY_RESERVED_BASE + BLOSSOM_DISPLAY_RESERVED_SIZE,
   "MIPI framebuffer does not fit in the reserved display carve-out"
   );
-
-
-// MT6765 DISP_OVL0 layer-0 pitch reg; BIT28 enables const blend so panel pipeline ignores framebuffers byt3 as a pixel alphachan
-#define MT6765_DISP_OVL0_PITCH0  (0x1400B000U + 0x44U)
-#define MT6765_OVL_CONST_BLEND   (1U << 28)
 
 enum video_log2_bpp {
   VIDEO_BPP1 = 0,
@@ -96,18 +97,6 @@ DisplayBlt(
 
 STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL mDisplay = {
     DisplayQueryMode, DisplaySetMode, DisplayBlt, NULL};
-
-STATIC
-VOID
-DisplayDisablePixelAlpha (
-    VOID
-    )
-{
-  MmioOr32 (MT6765_DISP_OVL0_PITCH0, MT6765_OVL_CONST_BLEND);
-  DEBUG ((EFI_D_INFO,
-          "SimpleFbDxe: OVL0 constant blend enabled at 0x%08x\n",
-          MT6765_DISP_OVL0_PITCH0));
-}
 
 STATIC
 EFI_STATUS
@@ -186,6 +175,11 @@ DisplayBlt(
       mFrameBufferBltLibConfigure, BltBuffer, BltOperation, SourceX, SourceY,
       DestinationX, DestinationY, Width, Height, Delta);
 
+  // The panel reads the framebuffer through DMA, so flush the CPU cache or the
+  // panel can show stale pixels (mangled text).
+  WriteBackInvalidateDataCacheRange(
+      (void *)mDisplay.Mode->FrameBufferBase, mDisplay.Mode->FrameBufferSize);
+
   gBS->RestoreTPL(Tpl);
 
   return RETURN_ERROR(Status) ? EFI_INVALID_PARAMETER : EFI_SUCCESS;
@@ -198,16 +192,30 @@ SimpleFbDxeInitialize(
 {
   EFI_STATUS Status             = EFI_SUCCESS;
   EFI_HANDLE hUEFIDisplayHandle = NULL;
+  BOOLEAN    ScanoutConfigured  = FALSE;
 
   DEBUG((EFI_D_ERROR, "SimpleFbDxe: Initializing FrameBuffer...\n"));
 
   UINT32 MipiFrameBufferAddr   = FixedPcdGet32(PcdMipiFrameBufferAddress);
   UINT32 MipiFrameBufferWidth  = FixedPcdGet32(PcdMipiFrameBufferWidth);
   UINT32 MipiFrameBufferHeight = FixedPcdGet32(PcdMipiFrameBufferHeight);
+  UINT32 MipiFrameBufferStride = FixedPcdGet32(PcdMipiFrameBufferStride);
+  UINT32 VisibleWidth          = FixedPcdGet32(PcdMipiFrameBufferVisibleWidth);
 
   if (MipiFrameBufferAddr == 0 || MipiFrameBufferWidth == 0 || MipiFrameBufferHeight == 0) {
     DEBUG((EFI_D_ERROR, "SimpleFbDxe: Invalid FrameBuffer parameters\n"));
     return EFI_DEVICE_ERROR;
+  }
+
+  // Point the OVL at the real panel width and BGRX. On success the hardware
+  // pitch becomes VisibleWidth * 4, so GOP must report the same pitch.
+  Status = BlossomConfigureScanout(VisibleWidth, MipiFrameBufferHeight,
+                                   MipiFrameBufferStride, MipiFrameBufferAddr);
+  if (EFI_ERROR(Status)) {
+    DEBUG((EFI_D_ERROR, "SimpleFbDxe: scanout not configured: %r, keeping stride\n", Status));
+  } else {
+    ScanoutConfigured = TRUE;
+    MipiFrameBufferWidth = VisibleWidth;
   }
 
   if (mDisplay.Mode == NULL) {
@@ -235,9 +243,14 @@ SimpleFbDxeInitialize(
   mDisplay.Mode->Info->HorizontalResolution = MipiFrameBufferWidth;
   mDisplay.Mode->Info->VerticalResolution   = MipiFrameBufferHeight;
 
-  UINT32 LineLength = FixedPcdGet32(PcdMipiFrameBufferStride);
-  UINT64 MinimumLineLength = (UINT64)MipiFrameBufferWidth * FB_BYTES_PER_PIXEL;
+  UINT32 LineLength;
+  if (ScanoutConfigured) {
+    LineLength = MipiFrameBufferWidth * FB_BYTES_PER_PIXEL;
+  } else {
+    LineLength = FixedPcdGet32(PcdMipiFrameBufferStride);
+  }
 
+  UINT64 MinimumLineLength = (UINT64)MipiFrameBufferWidth * FB_BYTES_PER_PIXEL;
   if (LineLength == 0 || (UINT64)LineLength < MinimumLineLength) {
     DEBUG((EFI_D_ERROR,
            "SimpleFbDxe: Invalid stride %u for width %u\n",
@@ -277,8 +290,10 @@ SimpleFbDxeInitialize(
     return EFI_DEVICE_ERROR;
   }
 
-  // garden uses DISP_OVL0 for fb layer; if pix alpha blending remains enabled, Win10/11 can be rendered transparent by alpha byte even though the GOP format is otherwise correct
-  DisplayDisablePixelAlpha ();
+  // UEFI requires a cleared screen (white text on black).
+  ZeroMem((void *)mDisplay.Mode->FrameBufferBase, FrameBufferSize);
+  WriteBackInvalidateDataCacheRange(
+      (void *)mDisplay.Mode->FrameBufferBase, FrameBufferSize);
 
   /* Register handle */
   Status = gBS->InstallMultipleProtocolInterfaces(
