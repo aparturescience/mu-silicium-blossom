@@ -38,3 +38,5 @@
 [Guids]
   gEfiEventExitBootServicesGuid
   gEfiEventReadyToBootGuid
+  gEfiAcpi10TableGuid
+  gEfiAcpi20TableGuid

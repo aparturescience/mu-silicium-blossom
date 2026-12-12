@@ -12,8 +12,81 @@
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/ErrataPatchesLib.h>
 #include <Library/PerformanceLib.h>
+#include <Library/BaseMemoryLib.h>
+#include <Library/BaseLib.h>
+
+#include <Guid/Acpi.h>
 
 #include "KernelErrataPatcherLib.h"
+
+//
+// Print every ACPI table the firmware installed. A missing table here means
+// Windows gets no interrupt controller and no timers, and it stops at the
+// boot logo.
+//
+STATIC
+VOID
+PrintAcpiTables (
+  VOID
+  )
+{
+  UINTN   Index;
+  UINT8   *Rsdp;
+  UINT8   *Xsdt;
+  UINT32  Length;
+  UINTN   Count;
+  UINT8   *Table;
+  CHAR8   Signature[5];
+
+  Rsdp = NULL;
+  for (Index = 0; Index < gST->NumberOfTableEntries; Index++) {
+    if (CompareGuid (&gST->ConfigurationTable[Index].VendorGuid, &gEfiAcpi20TableGuid)) {
+      Rsdp = gST->ConfigurationTable[Index].VendorTable;
+    }
+
+    if (CompareGuid (&gST->ConfigurationTable[Index].VendorGuid, &gEfiAcpi10TableGuid)) {
+      Rsdp = gST->ConfigurationTable[Index].VendorTable;
+    }
+  }
+
+  if (Rsdp == NULL) {
+    DEBUG ((EFI_D_ERROR, "[ACPI] No RSDP in the configuration table!\n"));
+    return;
+  }
+
+  DEBUG ((EFI_D_ERROR, "[ACPI] RSDP %p rev %d\n", Rsdp, Rsdp[15]));
+
+  Xsdt = (UINT8 *)(UINTN)ReadUnaligned64 ((UINT64 *)(Rsdp + 24));
+  if (Xsdt == NULL) {
+    Xsdt = (UINT8 *)(UINTN)ReadUnaligned32 ((UINT32 *)(Rsdp + 16));
+  }
+
+  if (Xsdt == NULL) {
+    DEBUG ((EFI_D_ERROR, "[ACPI] No XSDT or RSDT address!\n"));
+    return;
+  }
+
+  Length = ReadUnaligned32 ((UINT32 *)(Xsdt + 4));
+  if (Length < 36) {
+    DEBUG ((EFI_D_ERROR, "[ACPI] XSDT %p has a bad length %d\n", Xsdt, Length));
+    return;
+  }
+
+  Count = (Length - 36) / 8;
+  DEBUG ((EFI_D_ERROR, "[ACPI] XSDT %p len %d entries %d\n", Xsdt, Length, Count));
+
+  for (Index = 0; Index < Count; Index++) {
+    Table = (UINT8 *)(UINTN)ReadUnaligned64 ((UINT64 *)(Xsdt + 36 + (Index * 8)));
+    if (Table == NULL) {
+      DEBUG ((EFI_D_ERROR, "[ACPI] [%d] NULL entry\n", Index));
+      continue;
+    }
+
+    CopyMem (Signature, Table, 4);
+    Signature[4] = 0;
+    DEBUG ((EFI_D_ERROR, "[ACPI] [%d] %p %a len %d\n", Index, Table, Signature, ReadUnaligned32 ((UINT32 *)(Table + 4))));
+  }
+}
 
 //
 // gBS Function Backups
@@ -117,6 +190,12 @@ KepExitBootServicesHook (
   UINT8      *ShellCode;
   UINTN       ShellCodeSize;
 
+  //
+  // Checkpoint: winload got past the boot logo, the drivers and the kernel
+  // image, and it is now leaving the firmware.
+  //
+  DEBUG ((EFI_D_ERROR, "[KEP] CHECKPOINT ExitBootServices entered, MapKey 0x%x\n", MapKey));
+
   // Restore Original EBS
   gBS->ExitBootServices = mOrigExitBootServices;
 
@@ -153,7 +232,9 @@ KepExitBootServicesHook (
 
 exit:
   // Call Original EBS
-  return gBS->ExitBootServices (ImageHandle, MapKey);
+  Status = gBS->ExitBootServices (ImageHandle, MapKey);
+  DEBUG ((EFI_D_ERROR, "[KEP] CHECKPOINT ExitBootServices returned %r\n", Status));
+  return Status;
 }
 
 VOID
@@ -162,6 +243,9 @@ ReadyToBootHandler (
   IN EFI_EVENT  Event,
   IN VOID      *Context)
 {
+  // Show the ACPI tables Windows will get
+  PrintAcpiTables ();
+
   // Save Original gBS Functions
   mOrigExitBootServices = gBS->ExitBootServices;
   mOrigAllocatePages    = gBS->AllocatePages;
