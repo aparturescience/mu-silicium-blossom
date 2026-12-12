@@ -489,7 +489,7 @@ MsdcPioRead (
   VOID  *Buffer,
   UINT32 BufferLength)
 {
-  UINT32 IntStatus, ChunkSize, RemainSize, RxBytes;
+  UINT32 IntStatus, RemainSize, RxBytes;
   UINT8 *ByteBuffer = (UINT8 *)Buffer;
 
   RemainSize = BufferLength;
@@ -503,17 +503,26 @@ MsdcPioRead (
       return MsdcIntTrackError (Private, MSDC_INT_DATSTS, IntStatus);
     }
 
-    ChunkSize = RemainSize > MSDC_FIFO_SIZE ? MSDC_FIFO_SIZE : RemainSize;
     MsdcFifoRxBytes (Private, &RxBytes);
 
-    if (RemainSize == 0 && RxBytes) {
-      ASSERT (FALSE);
-    }
-
-    if (RxBytes >= ChunkSize) {
-      MsdcFifoRead (Private, ByteBuffer, ChunkSize);
-      ByteBuffer += ChunkSize;
-      RemainSize -= ChunkSize;
+    if (RxBytes) {
+      UINT32 ToCopy = RxBytes < RemainSize ? RxBytes : RemainSize;
+      if (ToCopy) {
+        MsdcFifoRead (Private, ByteBuffer, ToCopy);
+        ByteBuffer += ToCopy;
+        RemainSize -= ToCopy;
+      }
+      // Drain bytes the card pushed beyond the requested length so the FIFO
+      // stays aligned for the next transfer instead of asserting.
+      if (RxBytes > ToCopy) {
+        UINT8  Drain[256];
+        UINT32 Left = RxBytes - ToCopy;
+        while (Left) {
+          UINT32 Step = Left > sizeof (Drain) ? (UINT32)sizeof (Drain) : Left;
+          MsdcFifoRead (Private, Drain, Step);
+          Left -= Step;
+        }
+      }
     }
 
     if (IntStatus & MSDC_INT_XFER_COMPL) {
