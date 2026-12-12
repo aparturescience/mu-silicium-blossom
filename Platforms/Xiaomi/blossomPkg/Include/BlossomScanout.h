@@ -12,9 +12,9 @@ typedef struct { UINTN Base, Layer; UINT32 Pitch, Con, Sources; } BLOSSOM_SCANOU
 
 STATIC inline BOOLEAN BlossomFindScanout (UINT32 Width, UINT32 Height, UINT32 OldPitch,
                                    UINT32 Framebuffer, BLOSSOM_SCANOUT *Found) {
-  STATIC CONST UINTN Bases[] = {0x1400b000, 0x1400c000};
+  STATIC CONST UINTN Bases[] = {0x1400b000};
   UINTN Count = 0;
-  for (UINTN B = 0; B < 2; B++) {
+  for (UINTN B = 0; B < 1; B++) {
     UINTN Base = Bases[B];
     if (!(MmioRead32 (Base + 0x0c) & 1)) continue;
     UINT32 Enabled = MmioRead32 (Base + 0x2c);
