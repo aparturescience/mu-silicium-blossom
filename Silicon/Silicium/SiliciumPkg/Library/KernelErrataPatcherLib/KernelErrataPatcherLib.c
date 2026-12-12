@@ -250,6 +250,14 @@ ReadyToBootHandler (
   IN EFI_EVENT  Event,
   IN VOID      *Context)
 {
+  UINT64  CntFrq;
+  UINT64  CurrentEl;
+
+  __asm__ volatile ("mrs %0, cntfrq_el0" : "=r" (CntFrq));
+  __asm__ volatile ("mrs %0, CurrentEL" : "=r" (CurrentEl));
+
+  DEBUG ((EFI_D_ERROR, "[KEP] CNTFRQ_EL0 %lu (0x%lx) CurrentEL %lu", CntFrq, CntFrq, CurrentEl));
+
   // Show the ACPI tables Windows will get
   PrintAcpiTables ();
 
