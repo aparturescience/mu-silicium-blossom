@@ -83,7 +83,7 @@ framebuffer. The OVL color format is now set to BGRX with per-pixel alpha off,
 ported from woablossom. The pitch stays at the LK 2944 stride because
 the firmware console paints with that stride. The display carve-out is
 now mapped uncached, so Windows writes reach the panel without a cache
-flush. The latest image md5 is db4377e70add34b74a59d6d81a79ed21.
+flush. The latest image md5 is c5b379b07833157bdfa8396cae796c98.
 Device self-test reports 11 passed, 0 failed.
 
 Working (device-proven or reported):

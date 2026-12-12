@@ -1257,7 +1257,7 @@ CardSetBusMode (
     return EFI_DEVICE_ERROR;
   }
 
-  MsdcSetMclk(Private, 50 * 1000 * 1000);
+  MsdcSetMclk(Private, 20 * 1000 * 1000);
 
   return Status;
 }
