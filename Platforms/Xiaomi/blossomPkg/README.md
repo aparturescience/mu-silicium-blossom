@@ -81,8 +81,9 @@ The Blossom test menu is the platform boot option, so BDS opens it instead of
 shutting down. The redraw-under bug is fixed: ClearScreen now clears the
 framebuffer. The OVL color format is now set to BGRX with per-pixel alpha off,
 ported from woablossom. The pitch stays at the LK 2944 stride because
-the firmware console paints with that stride. The latest image md5 is
-1a210e561a6558e19e9f731898120776.
+the firmware console paints with that stride. The display carve-out is
+now mapped uncached, so Windows writes reach the panel without a cache
+flush. The latest image md5 is f6c4bc3ce114c10c1d03cf326ee0127c.
 Device self-test reports 11 passed, 0 failed.
 
 Working (device-proven or reported):
