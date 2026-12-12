@@ -189,12 +189,14 @@ KepExitBootServicesHook (
   EFI_STATUS  Status;
   UINT8      *ShellCode;
   UINTN       ShellCodeSize;
+  UINT64      CntFrq;
 
   //
   // Checkpoint: winload got past the boot logo, the drivers and the kernel
   // image, and it is now leaving the firmware.
   //
-  DEBUG ((EFI_D_ERROR, "[KEP] CHECKPOINT ExitBootServices entered, MapKey 0x%x\n", MapKey));
+  __asm__ volatile ("mrs %0, cntfrq_el0" : "=r" (CntFrq));
+  DEBUG ((EFI_D_ERROR, "[KEP] CHECKPOINT ExitBootServices entered, MapKey 0x%x CNTFRQ %lu", MapKey, CntFrq));
 
   //
   // Repeat the ACPI list here, because the Windows logo covers the early
