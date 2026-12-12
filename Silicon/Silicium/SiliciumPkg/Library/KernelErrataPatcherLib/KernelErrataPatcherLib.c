@@ -14,6 +14,7 @@
 #include <Library/PerformanceLib.h>
 #include <Library/BaseMemoryLib.h>
 #include <Library/BaseLib.h>
+#include <Library/MemoryAllocationLib.h>
 
 #include <Guid/Acpi.h>
 
@@ -89,6 +90,80 @@ PrintAcpiTables (
       DEBUG ((EFI_D_ERROR, "[ACPI] FADT DSDT32 %x X_DSDT %lx\n", ReadUnaligned32 ((UINT32 *)(Table + 0x28)), ReadUnaligned64 ((UINT64 *)(Table + 0x8C))));
     }
   }
+}
+
+
+//
+// Print the UEFI memory map. This is the map the Windows kernel receives
+// and uses to set up its page tables. A wrong entry here (for example a
+// region marked available that is actually reserved) makes the kernel hang
+// during early memory init, right after ExitBootServices.
+//
+STATIC
+VOID
+PrintMemoryMap (
+  VOID
+  )
+{
+  EFI_STATUS            Status;
+  UINTN                 MemoryMapSize;
+  EFI_MEMORY_DESCRIPTOR *MemoryMap;
+  UINTN                 MapKey;
+  UINTN                 DescriptorSize;
+  UINT32                DescriptorVersion;
+  UINTN                 Index;
+  UINTN                 Count;
+  EFI_MEMORY_DESCRIPTOR *Desc;
+  CHAR8                 *TypeName;
+
+  MemoryMapSize = 0;
+  Status = gBS->GetMemoryMap (&MemoryMapSize, NULL, &MapKey, &DescriptorSize, &DescriptorVersion);
+  if (Status != EFI_BUFFER_TOO_SMALL) {
+    DEBUG ((EFI_D_ERROR, "[MEM] GetMemoryMap size query failed: %r\n", Status));
+    return;
+  }
+
+  MemoryMapSize += 4 * DescriptorSize;
+  Status = gBS->AllocatePool (EfiBootServicesData, MemoryMapSize, (VOID **)&MemoryMap);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((EFI_D_ERROR, "[MEM] AllocatePool failed: %r\n", Status));
+    return;
+  }
+
+  Status = gBS->GetMemoryMap (&MemoryMapSize, MemoryMap, &MapKey, &DescriptorSize, &DescriptorVersion);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((EFI_D_ERROR, "[MEM] GetMemoryMap failed: %r\n", Status));
+    gBS->FreePool (MemoryMap);
+    return;
+  }
+
+  Count = MemoryMapSize / DescriptorSize;
+  DEBUG ((EFI_D_ERROR, "[MEM] MemoryMap: %d entries, DescriptorSize %d, DescriptorVersion %d\n", Count, DescriptorSize, DescriptorVersion));
+
+  for (Index = 0; Index < Count; Index++) {
+    Desc = (EFI_MEMORY_DESCRIPTOR *)((UINT8 *)MemoryMap + (Index * DescriptorSize));
+    switch (Desc->Type) {
+      case EfiReservedMemoryType:       TypeName = "Reserved"; break;
+      case EfiLoaderCode:               TypeName = "LoaderCode"; break;
+      case EfiLoaderData:               TypeName = "LoaderData"; break;
+      case EfiBootServicesCode:          TypeName = "BootCode"; break;
+      case EfiBootServicesData:         TypeName = "BootData"; break;
+      case EfiRuntimeServicesCode:       TypeName = "RuntimeCode"; break;
+      case EfiRuntimeServicesData:       TypeName = "RuntimeData"; break;
+      case EfiConventionalMemory:        TypeName = "Conventional"; break;
+      case EfiUnusableMemory:            TypeName = "Unusable"; break;
+      case EfiACPIReclaimMemory:         TypeName = "ACPIReclaim"; break;
+      case EfiACPIMemoryNVS:             TypeName = "ACPINVS"; break;
+      case EfiMemoryMappedIO:            TypeName = "MMIO"; break;
+      case EfiMemoryMappedIOPortSpace:   TypeName = "MMIOPort"; break;
+      case EfiPalCode:                   TypeName = "PalCode"; break;
+      case EfiPersistentMemory:          TypeName = "Persistent"; break;
+      default:                           TypeName = "Unknown"; break;
+    }
+    DEBUG ((EFI_D_ERROR, "[MEM] %02d: %a 0x%lx - 0x%lx (%lu pages) attr 0x%lx\n", Index, TypeName, Desc->PhysicalStart, Desc->PhysicalStart + EFI_PAGES_TO_SIZE (Desc->NumberOfPages), Desc->NumberOfPages, Desc->Attribute));
+  }
+
+  gBS->FreePool (MemoryMap);
 }
 
 //
@@ -206,7 +281,9 @@ KepExitBootServicesHook (
   // copy of it. This copy is the last thing on the screen before Windows
   // takes over.
   //
+  PrintMemoryMap ();
   PrintAcpiTables ();
+
 
   // Restore Original EBS
   gBS->ExitBootServices = mOrigExitBootServices;
@@ -243,6 +320,29 @@ KepExitBootServicesHook (
   }
 
 exit:
+  //
+  // Re-query the MapKey as the very last operation before ExitBootServices.
+  // Every allocation above (winload patching, diagnostics) invalidated the
+  // earlier keys. Do not free the map buffer here: freeing would change the
+  // memory map again and make the captured key stale.
+  //
+  {
+    UINTN                 FreshSize;
+    EFI_MEMORY_DESCRIPTOR *FreshMap;
+    UINTN                 FreshKey;
+    UINTN                 FreshDescSize;
+    UINT32                FreshDescVer;
+    FreshSize = 0;
+    gBS->GetMemoryMap (&FreshSize, NULL, &FreshKey, &FreshDescSize, &FreshDescVer);
+    FreshSize += 4 * FreshDescSize;
+    if (!EFI_ERROR (gBS->AllocatePool (EfiBootServicesData, FreshSize, (VOID **)&FreshMap))) {
+      if (!EFI_ERROR (gBS->GetMemoryMap (&FreshSize, FreshMap, &FreshKey, &FreshDescSize, &FreshDescVer))) {
+        MapKey = FreshKey;
+        DEBUG ((EFI_D_ERROR, "[KEP] Final MapKey 0x%x before EBS\n", MapKey));
+      }
+    }
+  }
+
   // Call Original EBS
   Status = gBS->ExitBootServices (ImageHandle, MapKey);
   DEBUG ((EFI_D_ERROR, "[KEP] CHECKPOINT ExitBootServices returned %r\n", Status));
@@ -264,6 +364,10 @@ ReadyToBootHandler (
   DEBUG ((EFI_D_ERROR, "[KEP] CNTFRQ_EL0 %lu (0x%lx) CurrentEL %lu", CntFrq, CntFrq, CurrentEl));
 
   // Show the ACPI tables Windows will get
+  PrintAcpiTables ();
+
+  // Show the memory map and ACPI tables Windows will get
+  PrintMemoryMap ();
   PrintAcpiTables ();
 
   // Save Original gBS Functions
