@@ -1,26 +1,42 @@
-name: Build UEFI for active devices
+name: Build Redmi 9A (blossom) UEFI
 on:
   push:
     branches: ["main"]
     paths:
-      - 'Binaries'
-      - 'Common/**'
-      - 'Mu_Basecore'
-      - 'MuPatches/**'
-      - 'Platforms/**'
-      - 'Silicon/**'
-      - 'Silicium-ACPI'
+      - ".github/workflows/active_devices.yml"
+      - "Binaries/**"
+      - "BootShim/**"
+      - "Common/**"
+      - "Mu_Basecore/**"
+      - "Platforms/Xiaomi/blossomPkg/**"
+      - "Resources/Configs/blossom.toml"
+      - "Resources/DTBs/blossom.dtb"
+      - "Resources/MuPatches/**"
+      - "Resources/Scripts/**"
+      - "Silicon/**"
+      - "Silicium-ACPI"
+      - "build_uefi.py"
+      - "pip-requirements.txt"
+      - "setup_env.sh"
   workflow_dispatch:
   pull_request:
-    types: [opened, reopened]
+    types: [opened, reopened, synchronize]
     paths:
-      - 'Binaries'
-      - 'Common/**'
-      - 'Mu_Basecore'
-      - 'MuPatches/**'
-      - 'Platforms/**'
-      - 'Silicon/**'
-      - 'Silicium-ACPI'
+      - ".github/workflows/active_devices.yml"
+      - "Binaries/**"
+      - "BootShim/**"
+      - "Common/**"
+      - "Mu_Basecore/**"
+      - "Platforms/Xiaomi/blossomPkg/**"
+      - "Resources/Configs/blossom.toml"
+      - "Resources/DTBs/blossom.dtb"
+      - "Resources/MuPatches/**"
+      - "Resources/Scripts/**"
+      - "Silicon/**"
+      - "Silicium-ACPI"
+      - "build_uefi.py"
+      - "pip-requirements.txt"
+      - "setup_env.sh"
 env:
   CI_BUILD: true
 jobs:
@@ -28,12 +44,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Build UEFI for active devices
-        run: bash ./setup_env.sh -p apt && bash ./build_active_devices.sh -r DEBUG
+      - name: Build UEFI for Redmi 9A (blossom) only
+        run: bash ./setup_env.sh -p apt && ./build_uefi.py --device blossom --release DEBUG --clean
 
-      - name: Upload UEFI images
+      - name: Upload Redmi 9A UEFI image
         uses: actions/upload-artifact@v7
         with:
           name: uefi-images
-          path: ./Mu-*
+          path: ./Mu-blossom.img
+          if-no-files-found: error
           compression-level: 9
